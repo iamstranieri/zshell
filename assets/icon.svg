@@ -1,38 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="bg" x1="0.12" y1="0" x2="0.88" y2="1">
       <stop offset="0" stop-color="#05080d"/>
-      <stop offset="1" stop-color="#0a141a"/>
+      <stop offset="1" stop-color="#0b1820"/>
     </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.62">
-      <stop offset="0" stop-color="#aacfd1" stop-opacity="0.16"/>
+    <radialGradient id="halo" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#aacfd1" stop-opacity="0.2"/>
+      <stop offset="0.55" stop-color="#aacfd1" stop-opacity="0.055"/>
       <stop offset="1" stop-color="#aacfd1" stop-opacity="0"/>
     </radialGradient>
-    <clipPath id="round">
-      <rect x="32" y="32" width="960" height="960" rx="190"/>
+    <clipPath id="squircle">
+      <rect x="100" y="100" width="824" height="824" rx="185"/>
     </clipPath>
   </defs>
 
-  <rect x="32" y="32" width="960" height="960" rx="190" fill="url(#bg)"/>
-  <rect x="32" y="32" width="960" height="960" rx="190" fill="url(#glow)"/>
+  <g clip-path="url(#squircle)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#halo)"/>
 
-  <g clip-path="url(#round)" stroke="#aacfd1" stroke-opacity="0.055" stroke-width="2">
-    <path d="M32 128H992M32 224H992M32 320H992M32 416H992M32 512H992M32 608H992M32 704H992M32 800H992M32 896H992"/>
-    <path d="M128 32V992M224 32V992M320 32V992M416 32V992M512 32V992M608 32V992M704 32V992M800 32V992M896 32V992"/>
+    <g stroke="#aacfd1" stroke-opacity="0.05" stroke-width="2">
+      <path d="M100 196H924M100 292H924M100 388H924M100 484H924M100 580H924M100 676H924M100 772H924M100 868H924"/>
+      <path d="M196 100V924M292 100V924M388 100V924M484 100V924M580 100V924M676 100V924M772 100V924M868 100V924"/>
+    </g>
+
+    <path d="M336 312H688L336 652H688" fill="none" stroke="#aacfd1" stroke-opacity="0.1" stroke-width="86" stroke-linecap="square" stroke-linejoin="miter"/>
+    <path d="M336 312H688L336 652H688" fill="none" stroke="#aacfd1" stroke-width="62" stroke-linecap="square" stroke-linejoin="miter"/>
+
+    <rect x="336" y="718" width="104" height="26" rx="2" fill="#aacfd1" opacity="0.9"/>
+
+    <g fill="none" stroke="#aacfd1" stroke-width="9" stroke-opacity="0.55">
+      <path d="M160 250V160H250"/>
+      <path d="M774 160H864V250"/>
+      <path d="M160 774V864H250"/>
+      <path d="M774 864H864V774"/>
+    </g>
   </g>
 
-  <rect x="32" y="32" width="960" height="960" rx="190" fill="none" stroke="#aacfd1" stroke-opacity="0.42" stroke-width="6"/>
-
-  <g fill="none" stroke="#aacfd1" stroke-width="58" stroke-linecap="square" stroke-linejoin="miter">
-    <path d="M298 298H726L298 726H726"/>
-  </g>
-
-  <rect x="298" y="792" width="96" height="22" fill="#aacfd1" opacity="0.85"/>
-
-  <g fill="none" stroke="#aacfd1" stroke-width="9" opacity="0.7">
-    <path d="M150 236V150H236"/>
-    <path d="M788 150H874V236"/>
-    <path d="M150 788V874H236"/>
-    <path d="M874 788V874H788"/>
-  </g>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="none" stroke="#aacfd1" stroke-opacity="0.38" stroke-width="5"/>
 </svg>

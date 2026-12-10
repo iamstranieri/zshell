@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mergeConfig, parseConfig } from './schema'
 import { WIDGET_LIST } from './widget-defs'
 import tronPreset from '../../presets/tron.json'
+import exampleConfig from '../../config.example.json'
 
 function base() {
   return {
@@ -35,6 +36,16 @@ describe('config parsing', () => {
     expect(result.errors).toEqual([])
     expect(result.warnings).toEqual([])
     expect(result.config?.widgets.length).toBe(tronPreset.widgets.length)
+  })
+
+  it('parses the example config with workspaces and incidents', () => {
+    const result = parseConfig(exampleConfig)
+    expect(result.errors).toEqual([])
+    expect(result.warnings).toEqual([])
+    expect(result.config?.workspaces).toHaveLength(2)
+    expect(result.config?.incidents).toHaveLength(3)
+    expect(result.config?.workspaces[0].widgets).toHaveLength(11)
+    expect(result.config?.workspaces[1].theme).toBe('ghost')
   })
 
   it('accepts a CPU interval', () => {

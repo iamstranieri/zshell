@@ -3,6 +3,46 @@ const { spawn } = require('node:child_process')
 const path = require('node:path')
 const fs = require('node:fs')
 
+const appDir = path.resolve(__dirname, '..')
+const pkg = require(path.join(appDir, 'package.json'))
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  console.log(`zshell ${pkg.version}
+
+Usage: zshell [options]
+       zshell <command>
+
+Launch:
+  --config <path>   use a specific config file
+  --preset <name>   override the preset (tron, blade, minimal, ops)
+  --focus           start with the terminal only
+  --doctor          check ZShell runtime, config, shell, node-pty and metrics
+  --version         print the version
+  --help            print this help
+
+Commands (work while ZShell is running):
+  workspace [name]  list workspaces, pin one, or use auto
+  theme [name]      list or switch the theme
+  widget list       list base widgets
+  widget add <type> add a widget to the first free grid cell
+  widget remove <id>
+                    remove a widget
+
+Config defaults to ~/Library/Application Support/ZShell/config.json.
+`)
+  process.exit(0)
+}
+
+if (process.argv.includes('--version')) {
+  console.log(`zshell ${pkg.version}`)
+  process.exit(0)
+}
+
+const { runCli } = require('./cli-config.cjs')
+if (runCli(process.argv, appDir)) {
+  process.exit(process.exitCode ?? 0)
+}
+
 let electronPath
 try {
   electronPath = require('electron')
@@ -16,31 +56,7 @@ if (typeof electronPath !== 'string' || !fs.existsSync(electronPath)) {
   process.exit(1)
 }
 
-const appDir = path.resolve(__dirname, '..')
 const mainFile = path.join(appDir, 'out', 'main', 'index.js')
-const pkg = require(path.join(appDir, 'package.json'))
-
-if (process.argv.includes('--help') || process.argv.includes('-h')) {
-  console.log(`zshell ${pkg.version}
-
-Usage: zshell [options]
-
-  --config <path>   use a specific config file
-  --preset <name>   override the preset (tron, blade, minimal, ops)
-  --focus           start with the terminal only
-  --doctor          check ZShell runtime, config, shell, node-pty and metrics
-  --version         print the version
-  --help            print this help
-
-Config defaults to ~/Library/Application Support/ZShell/config.json.
-`)
-  process.exit(0)
-}
-
-if (process.argv.includes('--version')) {
-  console.log(`zshell ${pkg.version}`)
-  process.exit(0)
-}
 
 if (!fs.existsSync(mainFile)) {
   console.error('[zshell] build output is missing. Run: npm run build')

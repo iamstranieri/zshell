@@ -2,6 +2,21 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.3.0] - 2026-12-10
+
+### Added
+
+- Workspaces: JSON-defined layouts that follow the terminal working directory. Switch manually with `Cmd+Shift+P` or `zshell workspace <name>`; select AUTO to follow the shell again.
+- Incident mode: local rules for CPU, memory, disk, battery, HTTP probes and processes. Active incidents show an alert bar, a control panel, and runbook actions that write into the active terminal.
+- CLI controls that apply to a running ZShell: `zshell theme`, `zshell workspace`, and `zshell widget add|remove|list`.
+- Direct-download DMG builds for Apple Silicon and Intel, attached to the GitHub release.
+- Example workspaces and incidents in `config.example.json`.
+
+### Changed
+
+- The app icon is fully transparent with macOS icon padding and a complete 16px to 1024px ICNS set.
+- The configuration schema now includes `workspaces` and `incidents`. Broken workspace or incident entries degrade to config warnings instead of stopping the app.
+
 ## [0.2.1] - 2026-12-10
 
 ### Distribution

@@ -3,9 +3,11 @@ import type {
   AppConfig,
   AppSettings,
   ConfigIssue,
+  IncidentRule,
   LayoutSettings,
   TerminalSettings,
-  WidgetInstance
+  WidgetInstance,
+  Workspace
 } from './types'
 import { WIDGETS } from './widget-defs'
 
@@ -121,6 +123,94 @@ const LayoutSchema = z
   })
   .strict()
 
+const WorkspaceSchema = z
+  .object({
+    name: z.string().min(1).max(40),
+    label: z.string().min(1).max(40).optional(),
+    match: z
+      .object({
+        cwd: z.array(z.string().min(1)).min(1)
+      })
+      .strict()
+      .optional(),
+    theme: z.string().min(1).optional(),
+    effects: EffectsSchema.partial().optional(),
+    layout: LayoutSchema.optional(),
+    widgets: z.array(WidgetSchema).min(1).optional()
+  })
+  .strict()
+
+const IncidentActionSchema = z
+  .object({
+    label: z.string().min(1).max(40),
+    command: z.string().min(1).max(2000),
+    confirm: z.boolean().optional()
+  })
+  .strict()
+
+const IncidentProbeSchema = z
+  .object({
+    name: z.string().min(1).max(60).optional(),
+    url: z.string().min(4).max(2000),
+    expect: z.number().int().min(100).max(599).optional()
+  })
+  .strict()
+
+const IncidentSchema = z
+  .object({
+    id: z.string().min(1).max(60),
+    label: z.string().min(1).max(80),
+    severity: z.enum(['warn', 'danger']).default('warn'),
+    metric: z.enum(['cpu', 'mem', 'disk', 'battery']).optional(),
+    above: z.number().optional(),
+    below: z.number().optional(),
+    process: z.string().min(1).max(120).optional(),
+    running: z.boolean().optional(),
+    probe: IncidentProbeSchema.optional(),
+    for: z.number().min(0).max(3600).optional(),
+    message: z.string().max(280).optional(),
+    actions: z.array(IncidentActionSchema).max(5).optional()
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const kinds = [value.metric, value.probe, value.process].filter(Boolean).length
+    if (kinds !== 1) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Use exactly one of metric, probe or process',
+        path: ['metric']
+      })
+    }
+    if (value.metric && value.above === undefined && value.below === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'A metric rule needs above or below',
+        path: ['above']
+      })
+    }
+    if (!value.metric && (value.above !== undefined || value.below !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'above and below only apply to metric rules',
+        path: ['above']
+      })
+    }
+    if (value.above !== undefined && value.below !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'Use above or below, not both',
+        path: ['above']
+      })
+    }
+    if (value.running !== undefined && !value.process) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'running only applies to process rules',
+        path: ['running']
+      })
+    }
+  })
+
 const ConfigSchema = z
   .object({
     version: z.number().int().min(1),
@@ -128,7 +218,9 @@ const ConfigSchema = z
     app: AppSchema,
     terminal: TerminalSchema,
     layout: LayoutSchema,
-    widgets: z.array(WidgetSchema).min(1)
+    widgets: z.array(WidgetSchema).min(1),
+    workspaces: z.array(z.unknown()).optional(),
+    incidents: z.array(z.unknown()).optional()
   })
   .strict()
 
@@ -168,7 +260,9 @@ export function normalizeConfig(raw: unknown): unknown {
     app: mergeConfig(DEFAULT_APP, source.app ?? {}),
     terminal: mergeConfig(DEFAULT_TERMINAL, source.terminal ?? {}),
     layout: mergeConfig(DEFAULT_LAYOUT, source.layout ?? {}),
-    widgets: source.widgets
+    widgets: source.widgets,
+    workspaces: source.workspaces,
+    incidents: source.incidents
   }
 }
 
@@ -179,24 +273,20 @@ function zodIssues(error: z.ZodError, prefix = ''): ConfigIssue[] {
   }))
 }
 
-export function parseConfig(raw: unknown): ParseResult {
-  const normalized = normalizeConfig(raw)
-  const parsed = ConfigSchema.safeParse(normalized)
-
-  if (!parsed.success) {
-    return { config: null, errors: zodIssues(parsed.error), warnings: [] }
-  }
-
+function parseWidgets(
+  rawWidgets: Array<z.infer<typeof WidgetSchema>>,
+  layout: LayoutSettings,
+  prefix: string
+): { widgets: WidgetInstance[]; errors: ConfigIssue[]; warnings: ConfigIssue[] } {
   const errors: ConfigIssue[] = []
   const warnings: ConfigIssue[] = []
-  const base = parsed.data
   const widgets: WidgetInstance[] = []
   const ids = new Set<string>()
   const cells = new Map<string, string>()
 
-  base.widgets.forEach((widget, index) => {
+  rawWidgets.forEach((widget, index) => {
     const id = widget.id ?? `${widget.type}-${index + 1}`
-    const path = `widgets.${index}`
+    const path = `${prefix}.${index}`
 
     if (ids.has(id)) {
       errors.push({ path: `${path}.id`, message: `Duplicate widget id "${id}"` })
@@ -205,10 +295,10 @@ export function parseConfig(raw: unknown): ParseResult {
     ids.add(id)
 
     const { col, row, w, h } = widget.grid
-    if (col + w - 1 > base.layout.columns || row + h - 1 > base.layout.rows) {
+    if (col + w - 1 > layout.columns || row + h - 1 > layout.rows) {
       errors.push({
         path: `${path}.grid`,
-        message: `Widget "${id}" is outside the ${base.layout.columns}x${base.layout.rows} grid`
+        message: `Widget "${id}" is outside the ${layout.columns}x${layout.rows} grid`
       })
       return
     }
@@ -267,12 +357,126 @@ export function parseConfig(raw: unknown): ParseResult {
     })
   })
 
-  if (errors.length > 0) {
-    return { config: null, errors, warnings }
+  return { widgets, errors, warnings }
+}
+
+function parseIncidents(raw: unknown[] | undefined): {
+  incidents: IncidentRule[]
+  warnings: ConfigIssue[]
+} {
+  const warnings: ConfigIssue[] = []
+  const incidents: IncidentRule[] = []
+  const ids = new Set<string>()
+
+  ;(raw ?? []).forEach((entry, index) => {
+    const parsed = IncidentSchema.safeParse(entry)
+    if (!parsed.success) {
+      warnings.push(...zodIssues(parsed.error, `incidents.${index}`))
+      return
+    }
+    if (ids.has(parsed.data.id)) {
+      warnings.push({
+        path: `incidents.${index}.id`,
+        message: `Duplicate incident id "${parsed.data.id}"`
+      })
+      return
+    }
+    ids.add(parsed.data.id)
+    incidents.push(parsed.data as IncidentRule)
+  })
+
+  return { incidents, warnings }
+}
+
+export function parseConfig(raw: unknown): ParseResult {
+  const normalized = normalizeConfig(raw)
+  const parsed = ConfigSchema.safeParse(normalized)
+
+  if (!parsed.success) {
+    return { config: null, errors: zodIssues(parsed.error), warnings: [] }
   }
 
+  const base = parsed.data
+  const widgetResult = parseWidgets(base.widgets, base.layout, 'widgets')
+  if (widgetResult.errors.length > 0) {
+    return { config: null, errors: widgetResult.errors, warnings: widgetResult.warnings }
+  }
+
+  const warnings: ConfigIssue[] = [...widgetResult.warnings]
+  const baseTerminal = widgetResult.widgets.find((widget) => widget.type === 'terminal')
+  const workspaces: Workspace[] = []
+  const workspaceNames = new Set<string>()
+
+  ;(base.workspaces ?? []).forEach((entry, index) => {
+    const parsedWorkspace = WorkspaceSchema.safeParse(entry)
+    if (!parsedWorkspace.success) {
+      warnings.push(...zodIssues(parsedWorkspace.error, `workspaces.${index}`))
+      return
+    }
+
+    const data = parsedWorkspace.data
+    if (workspaceNames.has(data.name)) {
+      warnings.push({
+        path: `workspaces.${index}.name`,
+        message: `Duplicate workspace name "${data.name}"`
+      })
+      return
+    }
+    workspaceNames.add(data.name)
+
+    let widgets: WidgetInstance[] | undefined
+    if (data.widgets) {
+      const parsedWidgets = parseWidgets(
+        data.widgets,
+        data.layout ?? base.layout,
+        `workspaces.${index}.widgets`
+      )
+      warnings.push(...parsedWidgets.warnings)
+      if (parsedWidgets.errors.length > 0) {
+        warnings.push(...parsedWidgets.errors)
+        return
+      }
+      const terminal = parsedWidgets.widgets.find((widget) => widget.type === 'terminal')
+      if (!terminal) {
+        warnings.push({
+          path: `workspaces.${index}.widgets`,
+          message: `Workspace "${data.name}" needs a terminal widget`
+        })
+        return
+      }
+      if (
+        baseTerminal &&
+        terminal.id !== baseTerminal.id &&
+        !parsedWidgets.widgets.some(
+          (widget) => widget !== terminal && widget.id === baseTerminal.id
+        )
+      ) {
+        terminal.id = baseTerminal.id
+      }
+      widgets = parsedWidgets.widgets
+    }
+
+    workspaces.push({
+      name: data.name,
+      label: data.label ?? data.name,
+      match: data.match,
+      theme: data.theme,
+      effects: data.effects,
+      layout: data.layout,
+      widgets
+    })
+  })
+
+  const incidentResult = parseIncidents(base.incidents)
+  warnings.push(...incidentResult.warnings)
+
   return {
-    config: { ...base, widgets },
+    config: {
+      ...base,
+      widgets: widgetResult.widgets,
+      workspaces,
+      incidents: incidentResult.incidents
+    },
     errors: [],
     warnings
   }

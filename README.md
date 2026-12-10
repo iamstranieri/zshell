@@ -7,13 +7,13 @@ Everything visible is driven by JSON: theme, top bar, grid layout, widget list, 
 ## Requirements
 
 - macOS 13 or newer
-- Node.js 22.12 or newer for the npm CLI, or Homebrew for the cask
+- Node.js 22.12 or newer for the npm CLI; the DMG does not need Node
 - Xcode Command Line Tools for the npm native rebuild: `xcode-select --install`
 - Zsh at `/bin/zsh` (the macOS default)
 
 ## Install
 
-The npm package and the Homebrew tap are the distribution channels.
+The npm package, Homebrew tap and DMG are the distribution channels.
 
 ```bash
 npm install -g @11metrics/zshell
@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.2.1.tgz
+npm install -g ./11metrics-zshell-0.3.0.tgz
 zshell
 ```
 
@@ -38,7 +38,22 @@ The first launch copies `config.example.json` to:
 ~/Library/Application Support/ZShell/config.json
 ```
 
-The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+F` toggles focus mode.
+The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+P` opens the workspace switcher.
+
+### Direct download
+
+DMG builds are attached to the [v0.3.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.3.0):
+
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.3.0/ZShell-0.3.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.3.0/ZShell-0.3.0-intel.dmg)
+
+Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
+
+The DMG is self-contained and does not need Node.js or Xcode Command Line Tools. It is ad-hoc signed, not notarized. On first launch, right-click ZShell.app and choose Open. If macOS still blocks it:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/ZShell.app
+```
 
 ### Homebrew
 
@@ -50,11 +65,19 @@ brew install --cask iamstranieri/zshell/zshell
 
 Requires macOS 13 or newer on Apple Silicon. The cask installs a self-contained CLI tarball, so it does not need Node.js or Xcode Command Line Tools. The app is ad-hoc signed, so the cask clears the quarantine attribute during install.
 
-The npm package and the Homebrew cask install the same `zshell` command. Use one or the other; both share `~/Library/Application Support/ZShell`. There is no DMG or notarized .app. Both run a local ZShell.app bundle from the terminal.
+The npm package and the Homebrew cask install the same `zshell` command. Use one or the other; both share `~/Library/Application Support/ZShell`. The cask is arm64 only; the DMG covers both architectures and does not need Node.js. The app is ad-hoc signed, so expect a Gatekeeper prompt on first launch.
 
-If npm asks you to approve install scripts, approve the runtime package (`electron`) and `node-pty`. Both need their postinstall steps to run.
+If npm 11 asks you to approve install scripts, allow `@11metrics/zshell` and `node-pty` once:
 
-npm 11 can block package install scripts. ZShell does not depend on that approval: the CLI checks the node-pty ABI on first launch and rebuilds it if needed. The first launch also creates a local ZShell.app wrapper for the macOS name and icon, and can take 10 to 30 seconds. Later launches are instant.
+```bash
+npm install -g --allow-scripts=@11metrics/zshell,node-pty @11metrics/zshell
+```
+
+ZShell also checks the node-pty ABI on first launch and rebuilds it if needed, so a blocked install script is not fatal.
+
+If npm reports `EEXIST` for `/opt/homebrew/bin/zshell`, the Homebrew cask still owns the command. Remove it with `brew uninstall --cask zshell`, then reinstall the npm package.
+
+The first launch also creates a local ZShell.app wrapper for the macOS name and icon, and can take 10 to 30 seconds. Later launches are instant.
 
 ## CLI
 
@@ -69,6 +92,87 @@ zshell --help
 ```
 
 `--doctor` prints a one-line fix for each failed check.
+
+While ZShell is running, the config stays live. These commands update it without restarting the app:
+
+```bash
+zshell theme matrix              # switch theme
+zshell theme                     # current and available themes
+zshell workspace ops             # pin a workspace
+zshell workspace auto            # follow the terminal cwd again
+zshell workspace                 # list workspaces
+zshell widget list
+zshell widget add timer --w 3 --h 2
+zshell widget remove timer
+```
+
+`zshell widget add` places the widget in the first free grid cell. The app watches the config and reloads in place.
+
+## Workspaces
+
+A workspace is a named layout that can follow the terminal working directory. Switching keeps the terminal session, tabs and scrollback intact.
+
+```json
+"workspaces": [
+  {
+    "name": "ops",
+    "label": "Ops",
+    "match": { "cwd": ["~/Sites/infra", "~/Sites/ops"] },
+    "theme": "blade",
+    "widgets": [
+      { "id": "term", "type": "terminal", "grid": { "col": 4, "row": 1, "w": 6, "h": 6 } },
+      { "id": "probes", "type": "probes", "grid": { "col": 10, "row": 1, "w": 3, "h": 2 } }
+    ]
+  }
+]
+```
+
+- `match.cwd` is a list of path prefixes. `~` expands to your home directory. The longest match wins.
+- `theme`, `effects`, `layout` and `widgets` override the base config. `terminal` settings stay global.
+- A workspace with `widgets` must include a terminal. Use the same terminal `id` as the base config (`term`) to preserve the live session.
+- With no manual choice, the workspace follows the cwd. `Cmd+Shift+P` or `zshell workspace <name>` pins one; `zshell workspace auto` returns to the cwd match.
+- The manual choice is stored in `~/Library/Application Support/ZShell/workspace.json`.
+
+## Incidents
+
+Incidents are local alert rules. They evaluate metrics already sampled by the app, HTTP probes and the process list. Active rules raise an alert bar and open a control panel; actions run in the active terminal.
+
+```json
+"incidents": [
+  {
+    "id": "cpu-hot",
+    "label": "CPU load high",
+    "severity": "warn",
+    "metric": "cpu",
+    "above": 98,
+    "for": 60,
+    "message": "CPU has been above 98% for 60 seconds.",
+    "actions": [{ "label": "TOP", "command": "top -o cpu" }]
+  },
+  {
+    "id": "api-down",
+    "label": "API unreachable",
+    "severity": "danger",
+    "probe": { "name": "API", "url": "https://example.com", "expect": 200 },
+    "for": 10,
+    "actions": [{ "label": "CURL", "command": "curl -I https://example.com" }]
+  },
+  {
+    "id": "nginx",
+    "label": "nginx stopped",
+    "process": "nginx",
+    "running": true,
+    "actions": [{ "label": "START", "command": "brew services start nginx", "confirm": true }]
+  }
+]
+```
+
+- Metric rules use `cpu`, `mem`, `disk` or `battery` with `above` or `below`.
+- Probe rules poll every 15 seconds. `expect` defaults to 200.
+- Process rules trigger when a process is missing (`running: true`, default) or present (`running: false`).
+- `for` is a debounce in seconds. `severity` is `warn` or `danger`.
+- `actions[].confirm` asks before writing the command into the terminal.
+- No telemetry is involved. Everything runs locally.
 
 ## Configuration
 
@@ -244,6 +348,14 @@ zshell --doctor
 `npm pack` includes the built `out/` tree, the CLI launcher, presets, themes, and `config.example.json`. `@electron/rebuild` is a runtime dependency because global installs must rebuild node-pty against the ZShell runtime ABI.
 
 The Homebrew cask downloads the self-contained arm64 tarball from the GitHub release and links the `zshell` launcher. It does not use npm at install time. The cask lives in `iamstranieri/homebrew-zshell`.
+
+The DMGs are built with `@electron/packager` and `hdiutil`:
+
+```bash
+npm run package:dmg
+```
+
+The script rebuilds node-pty for each architecture, packages `ZShell.app`, fixes the bundle icon, signs ad hoc, and writes `ZShell-<version>-arm64.dmg` and `ZShell-<version>-intel.dmg` into `dist/`. The app bundles are not notarized; first launch needs right-click Open. The Intel build is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice.
 
 ## License
 

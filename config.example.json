@@ -187,5 +187,299 @@
         "showLastCommit": true
       }
     }
+  ],
+  "workspaces": [
+    {
+      "name": "ops",
+      "label": "Ops",
+      "match": {
+        "cwd": [
+          "~/Sites/infra",
+          "~/Sites/ops"
+        ]
+      },
+      "theme": "blade",
+      "widgets": [
+        {
+          "id": "clock",
+          "type": "clock",
+          "grid": {
+            "col": 1,
+            "row": 1,
+            "w": 3,
+            "h": 1
+          },
+          "options": {
+            "seconds": true
+          }
+        },
+        {
+          "id": "sys",
+          "type": "sysinfo",
+          "grid": {
+            "col": 1,
+            "row": 2,
+            "w": 3,
+            "h": 1
+          },
+          "options": {
+            "sections": [
+              "os",
+              "uptime"
+            ]
+          }
+        },
+        {
+          "id": "cpu",
+          "type": "cpu",
+          "grid": {
+            "col": 1,
+            "row": 3,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "perCore": true,
+            "interval": 2000
+          }
+        },
+        {
+          "id": "disk",
+          "type": "disk",
+          "grid": {
+            "col": 1,
+            "row": 5,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "showIO": true
+          }
+        },
+        {
+          "id": "fs",
+          "type": "filesystem",
+          "grid": {
+            "col": 1,
+            "row": 7,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "followTerminal": true,
+            "maxEntries": 10
+          }
+        },
+        {
+          "id": "term",
+          "type": "terminal",
+          "grid": {
+            "col": 4,
+            "row": 1,
+            "w": 6,
+            "h": 6
+          }
+        },
+        {
+          "id": "git",
+          "type": "git",
+          "grid": {
+            "col": 4,
+            "row": 7,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "followTerminal": true,
+            "showLastCommit": true
+          }
+        },
+        {
+          "id": "probes",
+          "type": "probes",
+          "grid": {
+            "col": 7,
+            "row": 7,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "targets": [
+              {
+                "name": "API",
+                "url": "https://example.com",
+                "expect": 200
+              }
+            ],
+            "timeout": 4000
+          }
+        },
+        {
+          "id": "net",
+          "type": "network",
+          "grid": {
+            "col": 10,
+            "row": 1,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "interface": "auto",
+            "unit": "bytes",
+            "showIP": false
+          }
+        },
+        {
+          "id": "mem",
+          "type": "memory",
+          "grid": {
+            "col": 10,
+            "row": 3,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "showSwap": true,
+            "showBreakdown": true
+          }
+        },
+        {
+          "id": "procs",
+          "type": "processes",
+          "grid": {
+            "col": 10,
+            "row": 5,
+            "w": 3,
+            "h": 4
+          },
+          "options": {
+            "sortBy": "cpu",
+            "limit": 5
+          }
+        }
+      ]
+    },
+    {
+      "name": "focus",
+      "label": "Focus",
+      "match": {
+        "cwd": [
+          "~/Documents/writing"
+        ]
+      },
+      "theme": "ghost",
+      "effects": {
+        "scanlines": false
+      },
+      "widgets": [
+        {
+          "id": "clock",
+          "type": "clock",
+          "grid": {
+            "col": 1,
+            "row": 1,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "seconds": true
+          }
+        },
+        {
+          "id": "notes",
+          "type": "notes",
+          "grid": {
+            "col": 1,
+            "row": 3,
+            "w": 3,
+            "h": 2
+          }
+        },
+        {
+          "id": "timer",
+          "type": "timer",
+          "grid": {
+            "col": 1,
+            "row": 5,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "mode": "countdown",
+            "duration": 1500
+          }
+        },
+        {
+          "id": "sys",
+          "type": "sysinfo",
+          "grid": {
+            "col": 1,
+            "row": 7,
+            "w": 3,
+            "h": 2
+          },
+          "options": {
+            "sections": [
+              "os",
+              "uptime"
+            ]
+          }
+        },
+        {
+          "id": "term",
+          "type": "terminal",
+          "grid": {
+            "col": 4,
+            "row": 1,
+            "w": 9,
+            "h": 8
+          }
+        }
+      ]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "cpu-hot",
+      "label": "CPU load high",
+      "severity": "warn",
+      "metric": "cpu",
+      "above": 98,
+      "for": 60,
+      "message": "CPU has been above 98% for 60 seconds. Check the process list before it throttles.",
+      "actions": [
+        {
+          "label": "TOP",
+          "command": "top -o cpu"
+        }
+      ]
+    },
+    {
+      "id": "api-down",
+      "label": "Example API unreachable",
+      "severity": "danger",
+      "probe": {
+        "name": "API",
+        "url": "https://example.com",
+        "expect": 200
+      },
+      "for": 10,
+      "message": "The example endpoint is not returning 200. Check the network or the service.",
+      "actions": [
+        {
+          "label": "CURL",
+          "command": "curl -I https://example.com"
+        }
+      ]
+    },
+    {
+      "id": "battery-low",
+      "label": "Battery low",
+      "severity": "warn",
+      "metric": "battery",
+      "below": 10,
+      "for": 30,
+      "message": "Battery is below 10%. Connect power."
+    }
   ]
 }

@@ -74,6 +74,49 @@ export type LayoutSettings = {
   padding: number
 }
 
+export type Workspace = {
+  name: string
+  label: string
+  match?: {
+    cwd: string[]
+  }
+  theme?: string
+  effects?: Partial<EffectsSettings>
+  layout?: LayoutSettings
+  widgets?: WidgetInstance[]
+}
+
+export type IncidentSeverity = 'warn' | 'danger'
+
+export type IncidentAction = {
+  label: string
+  command: string
+  confirm?: boolean
+}
+
+export type IncidentRule = {
+  id: string
+  label: string
+  severity: IncidentSeverity
+  metric?: 'cpu' | 'mem' | 'disk' | 'battery'
+  above?: number
+  below?: number
+  process?: string
+  running?: boolean
+  probe?: {
+    name?: string
+    url: string
+    expect?: number
+  }
+  for?: number
+  message?: string
+  actions?: IncidentAction[]
+}
+
+export type WorkspaceState = {
+  manual: string | null
+}
+
 export type AppConfig = {
   version: number
   preset?: string
@@ -81,6 +124,8 @@ export type AppConfig = {
   terminal: TerminalSettings
   layout: LayoutSettings
   widgets: WidgetInstance[]
+  workspaces: Workspace[]
+  incidents: IncidentRule[]
 }
 
 export type ConfigIssue = {
@@ -114,6 +159,7 @@ export type ConfigPayload = {
   errors: ConfigIssue[]
   warnings: ConfigIssue[]
   theme: Theme
+  workspace: WorkspaceState
 }
 
 export type AppInfo = {
@@ -237,6 +283,9 @@ export type ZShellApi = {
     open: () => Promise<void>
     onChanged: (callback: (payload: ConfigPayload) => void) => Unsubscribe
   }
+  workspace: {
+    activate: (manual: string | null) => Promise<ConfigPayload>
+  }
   themes: {
     list: () => Promise<Theme[]>
   }
@@ -248,6 +297,7 @@ export type ZShellApi = {
     getPathForFile: (file: File) => string
     detachWidget: (id: string) => Promise<void>
     onFocusToggle: (callback: () => void) => Unsubscribe
+    onWorkspacePicker: (callback: () => void) => Unsubscribe
   }
   pty: {
     create: (options: PtyCreateOptions) => Promise<PtySession>

@@ -3,6 +3,7 @@ export const CH = {
   configReload: 'config:reload',
   configOpen: 'config:open',
   configChanged: 'config:changed',
+  workspaceActivate: 'workspace:activate',
   themesList: 'themes:list',
   appInfo: 'app:info',
   appOpenExternal: 'app:open-external',
@@ -29,5 +30,6 @@ export const CH = {
   windowClose: 'window:close',
   windowMinimize: 'window:minimize',
   windowFullscreen: 'window:fullscreen',
-  uiFocusToggle: 'ui:focus-toggle'
+  uiFocusToggle: 'ui:focus-toggle',
+  uiWorkspacePicker: 'ui:workspace-picker'
 } as const

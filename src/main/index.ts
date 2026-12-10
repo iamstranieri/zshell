@@ -25,7 +25,8 @@ import {
   getHome,
   initConfig,
   openConfig,
-  reloadConfig
+  reloadConfig,
+  activateWorkspace
 } from './config'
 import { listThemes } from './themes'
 import {
@@ -184,6 +185,9 @@ function registerIpc(): void {
   ipcMain.handle(CH.configGet, () => getConfigPayload())
   ipcMain.handle(CH.configReload, () => reloadConfig())
   ipcMain.handle(CH.configOpen, () => openConfig())
+  ipcMain.handle(CH.workspaceActivate, (_event, manual: string | null) =>
+    activateWorkspace(typeof manual === 'string' ? manual : null)
+  )
   ipcMain.handle(CH.themesList, () => listThemes())
 
   ipcMain.handle(CH.appInfo, (): AppInfo => ({
@@ -299,6 +303,11 @@ function buildMenu(): void {
           label: 'Focus Mode',
           accelerator: 'CmdOrCtrl+Shift+F',
           click: () => sendToFocused(CH.uiFocusToggle)
+        },
+        {
+          label: 'Workspaces',
+          accelerator: 'CmdOrCtrl+Shift+P',
+          click: () => sendToFocused(CH.uiWorkspacePicker)
         },
         { type: 'separator' },
         { role: 'hide' },

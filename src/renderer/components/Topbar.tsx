@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import type { AppConfig, AppInfo, Theme } from '../../shared/types'
+import type { AppConfig, AppInfo, Theme, Workspace } from '../../shared/types'
 import { useMetric } from '../metrics'
 import { cx, useNow } from './ui'
 import { formatClock, formatUptime } from '../format'
@@ -9,12 +9,16 @@ export function Topbar({
   info,
   theme,
   focusMode,
+  workspace,
+  onOpenWorkspaces,
   onToggleFocus
 }: {
   config: AppConfig
   info: AppInfo
   theme: Theme
   focusMode: boolean
+  workspace: Workspace | null
+  onOpenWorkspaces: () => void
   onToggleFocus: () => void
 }): ReactElement {
   const now = useNow(1000)
@@ -95,6 +99,19 @@ export function Topbar({
       </div>
 
       <div className="topbar-actions">
+        {config.workspaces.length > 0 ? (
+          <button
+            type="button"
+            className="top-button workspace-button"
+            onClick={onOpenWorkspaces}
+            title="Switch workspace (Cmd+Shift+P)"
+          >
+            <span className="workspace-button-label">WORKSPACE</span>
+            <span className="workspace-button-value">
+              {workspace ? workspace.label.toUpperCase() : 'AUTO'}
+            </span>
+          </button>
+        ) : null}
         <button
           type="button"
           className={cx('top-button', focusMode && 'is-active')}

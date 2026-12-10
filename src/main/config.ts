@@ -2,7 +2,12 @@ import { app, shell } from 'electron'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import type { AppConfig, ConfigIssue, ConfigPayload } from '../shared/types'
+import type {
+  AppConfig,
+  ConfigIssue,
+  ConfigPayload,
+  WorkspaceState
+} from '../shared/types'
 import { mergeConfig, parseConfig } from '../shared/schema'
 import { loadTheme } from './themes'
 import tronPreset from '../../presets/tron.json'
@@ -16,6 +21,7 @@ let current: ConfigPayload | null = null
 let lastGood: AppConfig | null = null
 let activePath = ''
 let watcher: fs.FSWatcher | null = null
+let stateWatcher: fs.FSWatcher | null = null
 let debounce: NodeJS.Timeout | null = null
 let notify: ((payload: ConfigPayload) => void) | null = null
 let cliOptions: InitOptions = {}
@@ -27,6 +33,42 @@ function expandHome(value: string): string {
   if (value === '~') return os.homedir()
   if (value.startsWith('~/')) return path.join(os.homedir(), value.slice(2))
   return value
+}
+
+function workspacePath(): string {
+  return path.join(app.getPath('userData'), 'workspace.json')
+}
+
+export function readWorkspaceState(): WorkspaceState {
+  try {
+    const raw = JSON.parse(fs.readFileSync(workspacePath(), 'utf8')) as unknown
+    if (raw && typeof raw === 'object') {
+      const record = raw as Record<string, unknown>
+      const value = record.workspace ?? record.manual
+      if (typeof value === 'string' && value.trim()) {
+        return { manual: value.trim() }
+      }
+    }
+  } catch {
+    // A missing or malformed state file means automatic workspace mode.
+  }
+  return { manual: null }
+}
+
+export function writeWorkspaceState(manual: string | null): WorkspaceState {
+  const state: WorkspaceState = {
+    manual: typeof manual === 'string' && manual.trim() ? manual.trim() : null
+  }
+  try {
+    const file = workspacePath()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const next = `${file}.tmp`
+    fs.writeFileSync(next, `${JSON.stringify({ workspace: state.manual }, null, 2)}\n`)
+    fs.renameSync(next, file)
+  } catch {
+    // A read-only user data directory must not block the UI.
+  }
+  return state
 }
 
 function readJson(file: string): { ok: true; value: unknown } | { ok: false; error: string } {
@@ -91,7 +133,8 @@ function fallbackPayload(errors: ConfigIssue[], warnings: ConfigIssue[] = []): C
     path: activePath,
     errors,
     warnings,
-    theme: loadTheme(config.app.theme)
+    theme: loadTheme(config.app.theme),
+    workspace: readWorkspaceState()
   }
 }
 
@@ -159,7 +202,8 @@ export function reloadConfig(): ConfigPayload {
     path: activePath,
     errors: [],
     warnings: [...warnings, ...result.warnings],
-    theme: loadTheme(result.config.app.theme)
+    theme: loadTheme(result.config.app.theme),
+    workspace: readWorkspaceState()
   }
   notify?.(current)
   return current
@@ -185,6 +229,26 @@ function startWatcher(): void {
   }
 }
 
+function startWorkspaceWatcher(): void {
+  if (stateWatcher) stateWatcher.close()
+
+  try {
+    const file = workspacePath()
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    stateWatcher = fs.watch(path.dirname(file), { persistent: false }, (_event, filename) => {
+      if (filename && filename.toString() !== 'workspace.json') return
+      reloadConfig()
+    })
+  } catch {
+    stateWatcher = null
+  }
+}
+
+export function activateWorkspace(manual: string | null): ConfigPayload {
+  writeWorkspaceState(manual)
+  return reloadConfig()
+}
+
 export function initConfig(
   options: InitOptions,
   onChange: (payload: ConfigPayload) => void
@@ -193,6 +257,7 @@ export function initConfig(
   notify = onChange
   activePath = resolveConfigPath()
   startWatcher()
+  startWorkspaceWatcher()
   return reloadConfig()
 }
 

@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from 'react'
 import type { AppInfo, ConfigPayload, Theme, WidgetInstance } from '../shared/types'
 import { WIDGETS } from '../shared/widget-defs'
+import { applyWorkspace, pickWorkspace } from '../shared/workspaces'
 import { ThemeProvider, applyTheme } from './theme'
 import { ConfigProvider, InfoProvider } from './app-context'
 import { initMetrics } from './metrics'
+import { useTerminalCwd } from './terminal'
 import { Topbar } from './components/Topbar'
 import { BootScreen } from './components/BootScreen'
 import { FirstRunToast } from './components/FirstRunToast'
+import { WorkspaceSwitcher } from './components/WorkspaceSwitcher'
+import { IncidentMonitor } from './components/IncidentMonitor'
 import { Empty, cx } from './components/ui'
 import { WidgetErrorBoundary, WidgetFrame, ErrorState } from './components/frame'
 import { WIDGET_COMPONENTS } from './widgets/registry'
@@ -27,7 +31,10 @@ export function App(): ReactElement {
   const [showIntro, setShowIntro] = useState(
     () => !localStorage.getItem('zshell.introSeen')
   )
+  const [workspaceOpen, setWorkspaceOpen] = useState(false)
+  const [workspaceWipe, setWorkspaceWipe] = useState(0)
   const fontInitialized = useRef(false)
+  const cwd = useTerminalCwd()
 
   const detachedId = new URLSearchParams(window.location.search).get('detached')
 
@@ -58,10 +65,15 @@ export function App(): ReactElement {
       setFocusMode((value) => !value)
     })
 
+    const offWorkspace = window.zshell.app.onWorkspacePicker(() => {
+      setWorkspaceOpen((value) => !value)
+    })
+
     return () => {
       active = false
       offConfig()
       offFocus()
+      offWorkspace()
     }
   }, [])
 
@@ -71,23 +83,62 @@ export function App(): ReactElement {
     setFontSize(payload.config.terminal.fontSize)
   }, [payload])
 
+  const manualWorkspace =
+    payload?.workspace?.manual &&
+    payload.config.workspaces.some(
+      (workspace) => workspace.name === payload.workspace.manual
+    )
+      ? payload.workspace.manual
+      : null
+
+  const activeWorkspace = useMemo(
+    () =>
+      payload
+        ? pickWorkspace(
+            payload.config.workspaces,
+            cwd.cwd,
+            info?.home ?? '',
+            manualWorkspace
+          )
+        : null,
+    [payload, cwd.cwd, info?.home, manualWorkspace]
+  )
+
+  const config = useMemo(
+    () => (payload ? applyWorkspace(payload.config, activeWorkspace) : null),
+    [payload, activeWorkspace]
+  )
+
+  const workspaceKey = activeWorkspace?.name ?? 'base'
+  const previousWorkspace = useRef(workspaceKey)
+
+  useEffect(() => {
+    if (previousWorkspace.current === workspaceKey) return
+    previousWorkspace.current = workspaceKey
+    setWorkspaceWipe((value) => value + 1)
+  }, [workspaceKey])
+
   const theme = payload
-    ? themes.find((entry) => entry.name === payload.config.app.theme) ?? payload.theme
+    ? themes.find((entry) => entry.name === (config?.app.theme ?? payload.config.app.theme)) ??
+      payload.theme
     : null
 
   useEffect(() => {
-    if (!payload || !theme) return
+    if (!config || !theme) return
     applyTheme(theme, {
-      glow: payload.config.app.effects.glow,
-      scanlines: payload.config.app.effects.scanlines,
-      fontScale: payload.config.app.fontScale
+      glow: config.app.effects.glow,
+      scanlines: config.app.effects.scanlines,
+      fontScale: config.app.fontScale
     })
-  }, [payload, theme])
+  }, [config, theme])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!event.metaKey) return
-      if (event.key === '=' || event.key === '+') {
+      if (event.shiftKey && (event.key === 'p' || event.key === 'P')) {
+        event.preventDefault()
+        setWorkspaceOpen((value) => !value)
+      } else if (event.key === '=' || event.key === '+') {
         event.preventDefault()
         setFontSize((value) => Math.min(32, value + 1))
       } else if (event.key === '-') {
@@ -102,7 +153,7 @@ export function App(): ReactElement {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [payload])
 
-  if (!payload || !info || !theme) {
+  if (!payload || !info || !theme || !config) {
     return (
       <div className="boot-fallback">
         <div className="boot-brand">ZSHELL</div>
@@ -110,8 +161,6 @@ export function App(): ReactElement {
       </div>
     )
   }
-
-  const config = payload.config
 
   const renderWidget = (widget: WidgetInstance): ReactElement => {
     const definition = WIDGETS[widget.type]
@@ -150,11 +199,12 @@ export function App(): ReactElement {
   }
 
   if (detachedId) {
-    const widget = config.widgets.find((entry) => entry.id === detachedId)
+    const baseConfig = payload.config
+    const widget = baseConfig.widgets.find((entry) => entry.id === detachedId)
     return (
       <ThemeProvider value={theme}>
         <InfoProvider value={info}>
-          <ConfigProvider value={config}>
+          <ConfigProvider value={baseConfig}>
             <div className="detached-shell">
               <header className="detached-bar">
                 <span>{widget ? WIDGETS[widget.type]?.title ?? widget.type : 'DETACHED'}</span>
@@ -200,6 +250,13 @@ export function App(): ReactElement {
     config.app.effects.boot &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  const selectWorkspace = (name: string | null): void => {
+    void window.zshell.workspace.activate(name).then((next) => {
+      setPayload(next)
+      setWorkspaceOpen(false)
+    })
+  }
+
   return (
     <ThemeProvider value={theme}>
       <InfoProvider value={info}>
@@ -210,8 +267,12 @@ export function App(): ReactElement {
               info={info}
               theme={theme}
               focusMode={focusMode}
+              workspace={activeWorkspace}
+              onOpenWorkspaces={() => setWorkspaceOpen(true)}
               onToggleFocus={() => setFocusMode((value) => !value)}
             />
+
+            <IncidentMonitor rules={config.incidents} />
 
             {payload.warnings.length > 0 ? (
               <div
@@ -276,6 +337,20 @@ export function App(): ReactElement {
 
             <div className="scanline-overlay" aria-hidden="true" />
             <div className="vignette" aria-hidden="true" />
+
+            {workspaceWipe > 0 ? (
+              <div className="workspace-wipe" key={workspaceWipe} aria-hidden="true" />
+            ) : null}
+
+            {workspaceOpen ? (
+              <WorkspaceSwitcher
+                workspaces={config.workspaces}
+                manual={manualWorkspace}
+                active={activeWorkspace}
+                onSelect={selectWorkspace}
+                onClose={() => setWorkspaceOpen(false)}
+              />
+            ) : null}
 
             {showBoot ? (
               <BootScreen
