@@ -4,6 +4,27 @@
   "description": "Sci-fi Zsh terminal and configurable system monitor for macOS.",
   "license": "MIT",
   "author": "Marco Stranieri",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iamstranieri/zshell.git"
+  },
+  "homepage": "https://github.com/iamstranieri/zshell#readme",
+  "bugs": {
+    "url": "https://github.com/iamstranieri/zshell/issues"
+  },
+  "keywords": [
+    "terminal",
+    "zsh",
+    "macos",
+    "system-monitor",
+    "sci-fi",
+    "cyberpunk",
+    "xterm",
+    "dashboard"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "main": "./out/main/index.js",
   "bin": {
     "zshell": "./bin/zshell.cjs"
@@ -21,6 +42,8 @@
     "config.example.json",
     "README.md",
     "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "LICENSE",
     "NOTICE",
     "licenses/**/*"
@@ -45,6 +68,7 @@
     "test": "vitest run",
     "rebuild": "node scripts/ensure-pty.cjs --force",
     "postinstall": "node scripts/postinstall.cjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "pack:check": "npm run build && npm pack --dry-run"
   },
   "dependencies": {

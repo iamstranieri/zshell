@@ -20,7 +20,7 @@ npm install -g zshell
 zshell
 ```
 
-Until the first publish, install from a tarball:
+From a local tarball:
 
 ```bash
 npm install

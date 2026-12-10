@@ -13,6 +13,7 @@ All notable changes to ZShell are documented here. The format is based on Keep a
 - Denser default layout: the system card is one row, the CPU card moves up, and the filesystem card gets a fourth row with 12 visible entries.
 - Open-source project files: CHANGELOG, NOTICE, CONTRIBUTING, and SECURITY.
 - Font license texts under `licenses/`.
+- First public npm release as `zshell`.
 
 ### Changed
 
