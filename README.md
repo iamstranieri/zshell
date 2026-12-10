@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.2.0.tgz
+npm install -g ./11metrics-zshell-0.2.1.tgz
 zshell
 ```
 

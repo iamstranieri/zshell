@@ -2,6 +2,13 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.2.1] - 2026-12-10
+
+### Fixed
+
+- Restored the `zshell` bin entry. npm 11 removed the `./bin/zshell.cjs` form during publish, so 0.2.0 installed without a CLI command. Use 0.2.1.
+- Package metadata normalized with `npm pkg fix`.
+
 ## [0.2.0] - 2026-12-10
 
 ### Added
