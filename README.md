@@ -16,9 +16,11 @@ Everything visible is driven by JSON: theme, top bar, grid layout, widget list, 
 The npm package is the distribution channel.
 
 ```bash
-npm install -g zshell
+npm install -g @11metrics/zshell
 zshell
 ```
+
+Published on npm as [`@11metrics/zshell`](https://www.npmjs.com/package/@11metrics/zshell).
 
 From a local tarball:
 
@@ -26,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./zshell-0.2.0.tgz
+npm install -g ./11metrics-zshell-0.2.0.tgz
 zshell
 ```
 
