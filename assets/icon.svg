@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#05080d"/>
+      <stop offset="1" stop-color="#0a141a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#aacfd1" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#aacfd1" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="round">
+      <rect x="32" y="32" width="960" height="960" rx="190"/>
+    </clipPath>
+  </defs>
+
+  <rect x="32" y="32" width="960" height="960" rx="190" fill="url(#bg)"/>
+  <rect x="32" y="32" width="960" height="960" rx="190" fill="url(#glow)"/>
+
+  <g clip-path="url(#round)" stroke="#aacfd1" stroke-opacity="0.055" stroke-width="2">
+    <path d="M32 128H992M32 224H992M32 320H992M32 416H992M32 512H992M32 608H992M32 704H992M32 800H992M32 896H992"/>
+    <path d="M128 32V992M224 32V992M320 32V992M416 32V992M512 32V992M608 32V992M704 32V992M800 32V992M896 32V992"/>
+  </g>
+
+  <rect x="32" y="32" width="960" height="960" rx="190" fill="none" stroke="#aacfd1" stroke-opacity="0.42" stroke-width="6"/>
+
+  <g fill="none" stroke="#aacfd1" stroke-width="58" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M298 298H726L298 726H726"/>
+  </g>
+
+  <rect x="298" y="792" width="96" height="22" fill="#aacfd1" opacity="0.85"/>
+
+  <g fill="none" stroke="#aacfd1" stroke-width="9" opacity="0.7">
+    <path d="M150 236V150H236"/>
+    <path d="M788 150H874V236"/>
+    <path d="M150 788V874H236"/>
+    <path d="M874 788V874H788"/>
+  </g>
+</svg>

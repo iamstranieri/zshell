@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
+
+## [0.2.0] - 2026-12-10
+
+### Added
+
+- `zshell --focus` starts with the terminal only. No widget grid, no boot animation, no first-run hint.
+- First-run config hint with the resolved config path, the open-config shortcut, and the focus shortcut.
+- Local ZShell.app wrapper so the macOS Dock and menu bar show ZShell, not the runtime's default name.
+- Custom ZShell dock icon.
+- Denser default layout: the system card is one row, the CPU card moves up, and the filesystem card gets a fourth row with 12 visible entries.
+- Open-source project files: CHANGELOG, NOTICE, CONTRIBUTING, and SECURITY.
+- Font license texts under `licenses/`.
+
+### Changed
+
+- Default sampling intervals are gentler: 1.5s for CPU and network, 2s for memory, 3s for disk, 5s for processes, 15s for battery and WiFi.
+- The battery card now shows health and cycles on one line, which fixes the one-row Blade preset.
+- Doctor output and CLI messages use "ZShell runtime" instead of the underlying runtime name.
+- The app sets its process title to ZShell and keeps the ZShell name in the menu, About panel, window title, and dock icon.
+
+### Fixed
+
+- Clock card scrollbar caused by the day-progress bar.
+- Battery card overflow in short layouts.
+- Media widget reports a missing player cleanly instead of showing an AppleScript syntax error.
+- `zsh` startup errors from completion scripts that run before `compinit`, through the isolated `ZDOTDIR` shim.
+- Sampler intervals no longer over-poll when the window is hidden.
+
+## [0.1.0] - 2026-12-10
+
+### Added
+
+- Initial ZShell build.
+- Real Zsh terminal through node-pty and xterm.js, with tabs.
+- Config-driven widget grid, presets, themes, and hot reload.
+- 38 widget types across core, system, ops, and integrations.
+- Tron, Blade, Matrix, Nord, and Ghost themes.
+- Tron, Blade, Minimal, and Ops presets.
+- CLI launcher, `--config`, `--preset`, `--doctor`, and `--version`.
+- npm packaging with a first-run native module rebuild guard.
+- JSON config validation, last-known-good fallback, and a fault overlay.
+- Detached widget windows, focus mode, on-screen keyboard, theme editor, and sound effects.

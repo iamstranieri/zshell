@@ -1,0 +1,33 @@
+ZShell
+Copyright (c) 2026 Marco Stranieri
+
+ZShell is released under the MIT License. See LICENSE.
+
+Third-party notices
+-------------------
+
+Desktop runtime
+- Chromium-based desktop runtime (Electron), MIT. Copyright Electron contributors and GitHub Inc.
+
+Terminal
+- xterm.js and its addons, MIT. Copyright The xterm.js authors.
+- node-pty, MIT. Copyright Microsoft Corporation.
+
+System data
+- systeminformation, MIT. Copyright Sebastian Hildebrandt.
+
+User interface
+- React and React DOM, MIT. Copyright Meta Platforms, Inc. and affiliates.
+- Zod, MIT. Copyright Colin McDonnell.
+- Chakra Petch, SIL Open Font License 1.1. Copyright 2018 The Chakra Petch Project Authors. Full text in licenses/Chakra-Petch-OFL.txt.
+- Fira Mono, SIL Open Font License 1.1. Copyright Google Inc. Full text in licenses/Fira-Mono-OFL.txt.
+
+Map data
+- Natural Earth 110m land, public domain. Source: naturalearthdata.com, via the natural-earth-vector repository.
+
+Build and packaging
+- electron-vite, MIT.
+- Vite, MIT.
+- Fontsource, MIT packaging around the SIL Open Font License fonts.
+
+The runtime dependency and some macOS helper process names still use the Electron name. That is a technical identifier of the Chromium-based runtime, not the ZShell product name.

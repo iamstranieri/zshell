@@ -1,0 +1,47 @@
+{
+  "name": "tron",
+  "label": "Tron",
+  "colors": {
+    "bg": "#05080d",
+    "bgAlt": "#070b12",
+    "panel": "rgba(170,207,209,0.035)",
+    "panelStrong": "rgba(170,207,209,0.07)",
+    "line": "rgba(170,207,209,0.18)",
+    "lineStrong": "rgba(170,207,209,0.34)",
+    "text": "#d7eef0",
+    "dim": "#6e9799",
+    "faint": "#3d5c5e",
+    "accent": "#aacfd1",
+    "accentSoft": "rgba(170,207,209,0.14)",
+    "ok": "#8ff0c8",
+    "warn": "#ffc46b",
+    "danger": "#ff5d73",
+    "grid": "rgba(170,207,209,0.05)"
+  },
+  "terminal": {
+    "background": "#05080d",
+    "foreground": "#aacfd1",
+    "cursor": "#aacfd1",
+    "cursorAccent": "#05080d",
+    "selectionBackground": "rgba(170,207,209,0.28)",
+    "palette": [
+      "#05080d",
+      "#ff5d73",
+      "#8ff0c8",
+      "#ffc46b",
+      "#7fb6d9",
+      "#c9a7ff",
+      "#aacfd1",
+      "#d7eef0",
+      "#3d5c5e",
+      "#ff8a9b",
+      "#b6f7dc",
+      "#ffd79a",
+      "#a5cfe8",
+      "#ddc7ff",
+      "#c8e6e7",
+      "#ffffff"
+    ]
+  },
+  "effects": { "glow": 0.55, "scanlines": 0.035 }
+}

@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "app": {
+    "theme": "blade",
+    "fontScale": 1,
+    "window": {
+      "width": 1720,
+      "height": 1040,
+      "fullscreen": false
+    },
+    "topbar": {
+      "brand": "ZSHELL // OPS",
+      "segments": [
+        "host",
+        "uptime",
+        "wifi",
+        "battery",
+        "clock"
+      ]
+    },
+    "effects": {
+      "glow": 0.6,
+      "scanlines": true,
+      "boot": true
+    },
+    "pauseWhenHidden": true
+  },
+  "terminal": {
+    "shell": "/bin/zsh",
+    "args": [
+      "-l"
+    ],
+    "cwd": "~",
+    "fontFamily": "Fira Mono",
+    "fontSize": 14,
+    "lineHeight": 1.2,
+    "cursorStyle": "block",
+    "cursorBlink": true,
+    "scrollback": 10000,
+    "renderer": "webgl",
+    "macOptionIsMeta": true,
+    "shellIntegration": true
+  },
+  "layout": {
+    "columns": 12,
+    "rows": 8,
+    "gap": 10,
+    "padding": 14
+  },
+  "widgets": [
+    {
+      "id": "git",
+      "type": "git",
+      "grid": {
+        "col": 1,
+        "row": 1,
+        "w": 3,
+        "h": 2
+      },
+      "options": {
+        "followTerminal": true
+      }
+    },
+    {
+      "id": "docker",
+      "type": "docker",
+      "grid": {
+        "col": 1,
+        "row": 3,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "sys",
+      "type": "sysinfo",
+      "grid": {
+        "col": 1,
+        "row": 5,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "tailscale",
+      "type": "tailscale",
+      "grid": {
+        "col": 1,
+        "row": 7,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "term",
+      "type": "terminal",
+      "grid": {
+        "col": 4,
+        "row": 1,
+        "w": 6,
+        "h": 6
+      }
+    },
+    {
+      "id": "k8s",
+      "type": "kubernetes",
+      "grid": {
+        "col": 4,
+        "row": 7,
+        "w": 3,
+        "h": 2
+      }
+    },
+    {
+      "id": "logs",
+      "type": "logtail",
+      "grid": {
+        "col": 7,
+        "row": 7,
+        "w": 3,
+        "h": 2
+      },
+      "options": {
+        "path": "/var/log/system.log",
+        "maxLines": 8
+      }
+    },
+    {
+      "id": "probes",
+      "type": "probes",
+      "grid": {
+        "col": 10,
+        "row": 1,
+        "w": 3,
+        "h": 3
+      }
+    },
+    {
+      "id": "procs",
+      "type": "processes",
+      "grid": {
+        "col": 10,
+        "row": 4,
+        "w": 3,
+        "h": 3
+      }
+    },
+    {
+      "id": "notes",
+      "type": "notes",
+      "grid": {
+        "col": 10,
+        "row": 7,
+        "w": 3,
+        "h": 2
+      }
+    }
+  ]
+}

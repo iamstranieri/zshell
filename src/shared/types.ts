@@ -1,0 +1,287 @@
+export type Domain =
+  | 'load'
+  | 'cpuSpeed'
+  | 'mem'
+  | 'fs'
+  | 'net'
+  | 'procs'
+  | 'battery'
+  | 'temp'
+  | 'connections'
+  | 'wifi'
+  | 'static'
+
+export type GridRect = {
+  col: number
+  row: number
+  w: number
+  h: number
+}
+
+export type WidgetInstance = {
+  id: string
+  type: string
+  grid: GridRect
+  options: Record<string, unknown>
+  issue?: string
+}
+
+export type WindowSettings = {
+  width: number
+  height: number
+  fullscreen: boolean
+}
+
+export type TopbarSettings = {
+  brand: string
+  segments: string[]
+}
+
+export type EffectsSettings = {
+  glow: number
+  scanlines: boolean
+  boot: boolean
+}
+
+export type AppSettings = {
+  theme: string
+  fontScale: number
+  window: WindowSettings
+  topbar: TopbarSettings
+  effects: EffectsSettings
+  pauseWhenHidden: boolean
+}
+
+export type TerminalSettings = {
+  shell: string
+  args: string[]
+  cwd: string
+  fontFamily: string
+  fontSize: number
+  lineHeight: number
+  cursorStyle: 'block' | 'underline' | 'bar'
+  cursorBlink: boolean
+  scrollback: number
+  renderer: 'webgl' | 'canvas' | 'dom'
+  macOptionIsMeta: boolean
+  shellIntegration: boolean
+}
+
+export type LayoutSettings = {
+  columns: number
+  rows: number
+  gap: number
+  padding: number
+}
+
+export type AppConfig = {
+  version: number
+  preset?: string
+  app: AppSettings
+  terminal: TerminalSettings
+  layout: LayoutSettings
+  widgets: WidgetInstance[]
+}
+
+export type ConfigIssue = {
+  path: string
+  message: string
+}
+
+export type TerminalTheme = {
+  background: string
+  foreground: string
+  cursor: string
+  cursorAccent: string
+  selectionBackground: string
+  palette: string[]
+}
+
+export type Theme = {
+  name: string
+  label: string
+  colors: Record<string, string>
+  terminal: TerminalTheme
+  effects: {
+    glow: number
+    scanlines: number
+  }
+}
+
+export type ConfigPayload = {
+  config: AppConfig
+  path: string
+  errors: ConfigIssue[]
+  warnings: ConfigIssue[]
+  theme: Theme
+}
+
+export type AppInfo = {
+  home: string
+  hostname: string
+  platform: string
+  arch: string
+  version: string
+  electron: string
+  node: string
+  configPath: string
+  userData: string
+  startedAt: number
+}
+
+export type PtyCreateOptions = {
+  shell: string
+  args: string[]
+  cwd: string
+  cols: number
+  rows: number
+  shellIntegration?: boolean
+}
+
+export type PtySession = {
+  id: string
+  pid: number
+  cwd: string
+}
+
+export type PtyDataEvent = {
+  id: string
+  data: string
+}
+
+export type PtyExitEvent = {
+  id: string
+  exitCode: number
+}
+
+export type PtyCwdEvent = {
+  id: string
+  cwd: string
+}
+
+export type MetricSample = {
+  domain: Domain
+  ok: boolean
+  data?: unknown
+  error?: string
+  ts: number
+}
+
+export type ExecRequest = {
+  command: string
+  cwd?: string
+  timeout?: number
+}
+
+export type ExecResult = {
+  code: number
+  stdout: string
+  stderr: string
+  duration: number
+  error?: string
+}
+
+export type HttpGetRequest = {
+  url: string
+  authEnv?: string
+  authPrefix?: string
+  headers?: Record<string, string>
+  timeout?: number
+}
+
+export type HttpGetResponse = {
+  status: number
+  body: string
+  latency: number
+}
+
+export type ProbeResult = {
+  ok: boolean
+  status: number
+  latency: number
+  error?: string
+}
+
+export type FsEntry = {
+  name: string
+  path: string
+  isDir: boolean
+  size: number
+  mtime: number
+}
+
+export type FsListResult = {
+  path: string
+  entries: FsEntry[]
+  error?: string
+}
+
+export type MediaState = {
+  ok: boolean
+  player: string
+  title?: string
+  artist?: string
+  album?: string
+  playing?: boolean
+  error?: string
+}
+
+export type MediaControl = 'playpause' | 'next' | 'previous'
+
+export type Unsubscribe = () => void
+
+export type ZShellApi = {
+  config: {
+    get: () => Promise<ConfigPayload>
+    reload: () => Promise<ConfigPayload>
+    open: () => Promise<void>
+    onChanged: (callback: (payload: ConfigPayload) => void) => Unsubscribe
+  }
+  themes: {
+    list: () => Promise<Theme[]>
+  }
+  app: {
+    info: () => Promise<AppInfo>
+    openExternal: (url: string) => Promise<void>
+    clipboardRead: () => Promise<string>
+    clipboardWrite: (text: string) => Promise<void>
+    getPathForFile: (file: File) => string
+    detachWidget: (id: string) => Promise<void>
+    onFocusToggle: (callback: () => void) => Unsubscribe
+  }
+  pty: {
+    create: (options: PtyCreateOptions) => Promise<PtySession>
+    input: (id: string, data: string) => void
+    resize: (id: string, cols: number, rows: number) => void
+    dispose: (id: string) => void
+    onData: (callback: (event: PtyDataEvent) => void) => Unsubscribe
+    onExit: (callback: (event: PtyExitEvent) => void) => Unsubscribe
+    onCwd: (callback: (event: PtyCwdEvent) => void) => Unsubscribe
+  }
+  metrics: {
+    subscribe: (id: string, domain: Domain, interval: number) => void
+    unsubscribe: (id: string) => void
+    onData: (callback: (sample: MetricSample) => void) => Unsubscribe
+  }
+  exec: {
+    run: (request: ExecRequest) => Promise<ExecResult>
+  }
+  http: {
+    get: (request: HttpGetRequest) => Promise<HttpGetResponse>
+    probe: (url: string, timeout?: number) => Promise<ProbeResult>
+  }
+  fs: {
+    list: (path: string, showHidden: boolean) => Promise<FsListResult>
+    tail: (path: string, maxLines: number) => Promise<string[]>
+  }
+  media: {
+    get: (player: string) => Promise<MediaState>
+    control: (player: string, action: MediaControl) => Promise<{ ok: boolean; error?: string }>
+  }
+  window: {
+    detach: (id: string) => Promise<void>
+    close: () => void
+    minimize: () => void
+    toggleFullscreen: () => void
+  }
+}

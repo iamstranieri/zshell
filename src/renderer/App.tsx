@@ -1,0 +1,342 @@
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react'
+import type { AppInfo, ConfigPayload, Theme, WidgetInstance } from '../shared/types'
+import { WIDGETS } from '../shared/widget-defs'
+import { ThemeProvider, applyTheme } from './theme'
+import { ConfigProvider, InfoProvider } from './app-context'
+import { initMetrics } from './metrics'
+import { Topbar } from './components/Topbar'
+import { BootScreen } from './components/BootScreen'
+import { FirstRunToast } from './components/FirstRunToast'
+import { Empty, cx } from './components/ui'
+import { WidgetErrorBoundary, WidgetFrame, ErrorState } from './components/frame'
+import { WIDGET_COMPONENTS } from './widgets/registry'
+import { TerminalCard } from './terminal/TerminalCard'
+
+export function App(): ReactElement {
+  const [payload, setPayload] = useState<ConfigPayload | null>(null)
+  const [themes, setThemes] = useState<Theme[]>([])
+  const [info, setInfo] = useState<AppInfo | null>(null)
+  const [focusMode, setFocusMode] = useState(
+    () => new URLSearchParams(window.location.search).get('focus') === '1'
+  )
+  const [fontSize, setFontSize] = useState(14)
+  const [bootDone, setBootDone] = useState(
+    () => sessionStorage.getItem('zshell.booted') === '1'
+  )
+  const [showWarnings, setShowWarnings] = useState(false)
+  const [showIntro, setShowIntro] = useState(
+    () => !localStorage.getItem('zshell.introSeen')
+  )
+  const fontInitialized = useRef(false)
+
+  const detachedId = new URLSearchParams(window.location.search).get('detached')
+
+  useEffect(() => {
+    let active = true
+    initMetrics()
+
+    void Promise.all([
+      window.zshell.config.get(),
+      window.zshell.themes.list(),
+      window.zshell.app.info()
+    ]).then(([nextPayload, nextThemes, nextInfo]) => {
+      if (!active) return
+      setPayload(nextPayload)
+      setThemes(nextThemes)
+      setInfo(nextInfo)
+    })
+
+    const offConfig = window.zshell.config.onChanged((nextPayload) => {
+      if (!active) return
+      setPayload(nextPayload)
+      void window.zshell.themes.list().then((nextThemes) => {
+        if (active) setThemes(nextThemes)
+      })
+    })
+
+    const offFocus = window.zshell.app.onFocusToggle(() => {
+      setFocusMode((value) => !value)
+    })
+
+    return () => {
+      active = false
+      offConfig()
+      offFocus()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!payload || fontInitialized.current) return
+    fontInitialized.current = true
+    setFontSize(payload.config.terminal.fontSize)
+  }, [payload])
+
+  const theme = payload
+    ? themes.find((entry) => entry.name === payload.config.app.theme) ?? payload.theme
+    : null
+
+  useEffect(() => {
+    if (!payload || !theme) return
+    applyTheme(theme, {
+      glow: payload.config.app.effects.glow,
+      scanlines: payload.config.app.effects.scanlines,
+      fontScale: payload.config.app.fontScale
+    })
+  }, [payload, theme])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (!event.metaKey) return
+      if (event.key === '=' || event.key === '+') {
+        event.preventDefault()
+        setFontSize((value) => Math.min(32, value + 1))
+      } else if (event.key === '-') {
+        event.preventDefault()
+        setFontSize((value) => Math.max(8, value - 1))
+      } else if (event.key === '0') {
+        event.preventDefault()
+        setFontSize(payload?.config.terminal.fontSize ?? 14)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [payload])
+
+  if (!payload || !info || !theme) {
+    return (
+      <div className="boot-fallback">
+        <div className="boot-brand">ZSHELL</div>
+        <div className="boot-sub">LOADING CONFIG</div>
+      </div>
+    )
+  }
+
+  const config = payload.config
+
+  const renderWidget = (widget: WidgetInstance): ReactElement => {
+    const definition = WIDGETS[widget.type]
+    const title = definition?.title ?? widget.type.toUpperCase()
+
+    if (widget.type === 'terminal') {
+      return <TerminalCard config={config.terminal} fontSize={fontSize} home={info.home} />
+    }
+
+    if (widget.issue) {
+      return (
+        <WidgetFrame title={title}>
+          <ErrorState message={widget.issue} />
+        </WidgetFrame>
+      )
+    }
+
+    const Component = WIDGET_COMPONENTS[widget.type]
+    if (!Component) {
+      return (
+        <WidgetFrame title={title}>
+          <ErrorState message={`No component registered for "${widget.type}"`} />
+        </WidgetFrame>
+      )
+    }
+
+    const flush = ['globe', 'ambient', 'notes', 'logtail', 'exec'].includes(widget.type)
+
+    return (
+      <WidgetErrorBoundary title={title}>
+        <WidgetFrame title={title} bodyClassName={flush ? 'flush' : undefined}>
+          <Component instance={widget} options={widget.options} />
+        </WidgetFrame>
+      </WidgetErrorBoundary>
+    )
+  }
+
+  if (detachedId) {
+    const widget = config.widgets.find((entry) => entry.id === detachedId)
+    return (
+      <ThemeProvider value={theme}>
+        <InfoProvider value={info}>
+          <ConfigProvider value={config}>
+            <div className="detached-shell">
+              <header className="detached-bar">
+                <span>{widget ? WIDGETS[widget.type]?.title ?? widget.type : 'DETACHED'}</span>
+                <button
+                  type="button"
+                  className="mini-button"
+                  onClick={() => window.zshell.window.close()}
+                >
+                  CLOSE
+                </button>
+              </header>
+              <div className="detached-body">
+                {!widget ? (
+                  <Empty>WIDGET "{detachedId}" NOT FOUND</Empty>
+                ) : widget.type === 'terminal' ? (
+                  <Empty>TERMINAL DETACH IS NOT SUPPORTED</Empty>
+                ) : (
+                  renderWidget(widget)
+                )}
+              </div>
+            </div>
+          </ConfigProvider>
+        </InfoProvider>
+      </ThemeProvider>
+    )
+  }
+
+  const terminalWidgets = config.widgets.filter((widget) => widget.type === 'terminal')
+  const widgets = focusMode ? terminalWidgets : config.widgets
+  const columns = focusMode ? 1 : config.layout.columns
+  const rows = focusMode ? Math.max(1, terminalWidgets.length) : config.layout.rows
+
+  const gridStyle: CSSProperties = {
+    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+    gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
+    gap: config.layout.gap,
+    padding: config.layout.padding
+  }
+
+  const showBoot =
+    !bootDone &&
+    !focusMode &&
+    config.app.effects.boot &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  return (
+    <ThemeProvider value={theme}>
+      <InfoProvider value={info}>
+        <ConfigProvider value={config}>
+          <div className={cx('app', focusMode && 'is-focus')}>
+            <Topbar
+              config={config}
+              info={info}
+              theme={theme}
+              focusMode={focusMode}
+              onToggleFocus={() => setFocusMode((value) => !value)}
+            />
+
+            {payload.warnings.length > 0 ? (
+              <div
+                className={cx('warning-bar', showWarnings && 'is-open')}
+                onClick={() => setShowWarnings((value) => !value)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') setShowWarnings((value) => !value)
+                }}
+              >
+                <span className="warning-count">
+                  {payload.warnings.length} CONFIG WARNING{payload.warnings.length === 1 ? '' : 'S'}
+                </span>
+                <span className="warning-preview">
+                  {payload.warnings[0].path}: {payload.warnings[0].message}
+                </span>
+                <span className="warning-toggle">{showWarnings ? 'HIDE' : 'DETAILS'}</span>
+                {showWarnings ? (
+                  <div className="warning-list">
+                    {payload.warnings.map((warning, index) => (
+                      <div className="warning-item" key={`${warning.path}-${index}`}>
+                        <span className="mono">{warning.path}</span>
+                        <span>{warning.message}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            <main className="grid" style={gridStyle}>
+              {widgets.length === 0 ? (
+                <Empty>NO TERMINAL WIDGET IN CONFIG</Empty>
+              ) : (
+                widgets.map((widget, index) => {
+                  const slotStyle: CSSProperties = focusMode
+                    ? { gridColumn: '1 / -1', gridRow: `${index + 1} / span 1` }
+                    : {
+                        gridColumn: `${widget.grid.col} / span ${widget.grid.w}`,
+                        gridRow: `${widget.grid.row} / span ${widget.grid.h}`
+                      }
+                  return (
+                    <div className="slot" style={slotStyle} key={widget.id}>
+                      {renderWidget(widget)}
+                    </div>
+                  )
+                })
+              )}
+            </main>
+
+            {showIntro && !focusMode ? (
+              <FirstRunToast
+                configPath={payload.path}
+                home={info.home}
+                onClose={() => {
+                  localStorage.setItem('zshell.introSeen', '1')
+                  setShowIntro(false)
+                }}
+              />
+            ) : null}
+
+            <div className="scanline-overlay" aria-hidden="true" />
+            <div className="vignette" aria-hidden="true" />
+
+            {showBoot ? (
+              <BootScreen
+                info={info}
+                config={config}
+                configPath={payload.path}
+                theme={theme}
+                onDone={() => {
+                  sessionStorage.setItem('zshell.booted', '1')
+                  setBootDone(true)
+                }}
+              />
+            ) : null}
+
+            {payload.errors.length > 0 ? (
+              <ConfigOverlay
+                payload={payload}
+                onReload={() => {
+                  void window.zshell.config.reload().then(setPayload)
+                }}
+              />
+            ) : null}
+          </div>
+        </ConfigProvider>
+      </InfoProvider>
+    </ThemeProvider>
+  )
+}
+
+function ConfigOverlay({
+  payload,
+  onReload
+}: {
+  payload: ConfigPayload
+  onReload: () => void
+}): ReactElement {
+  return (
+    <div className="overlay" role="alert">
+      <div className="overlay-panel">
+        <div className="overlay-title">CONFIG FAULT</div>
+        <p className="overlay-copy">
+          ZShell is running the last valid configuration. Fix the file and reload.
+        </p>
+        <div className="overlay-path mono">{payload.path}</div>
+        <div className="overlay-list">
+          {payload.errors.map((error, index) => (
+            <div className="overlay-item" key={`${error.path}-${index}`}>
+              <span className="mono tone-danger">{error.path}</span>
+              <span>{error.message}</span>
+            </div>
+          ))}
+        </div>
+        <div className="overlay-actions">
+          <button type="button" className="mini-button" onClick={() => void window.zshell.config.open()}>
+            OPEN CONFIG
+          </button>
+          <button type="button" className="mini-button" onClick={onReload}>
+            RELOAD
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

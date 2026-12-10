@@ -1,0 +1,494 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactElement
+} from 'react'
+import { Terminal } from '@xterm/xterm'
+import { FitAddon } from '@xterm/addon-fit'
+import { WebglAddon } from '@xterm/addon-webgl'
+import { WebLinksAddon } from '@xterm/addon-web-links'
+import type { TerminalSettings } from '../../shared/types'
+import { useTheme, xtermTheme } from '../theme'
+import { CornerTicks } from '../components/frame'
+import { cx } from '../components/ui'
+import { registerWriter, setActiveCwd } from '../terminal'
+import { baseName, quotePath, shortPath } from '../format'
+import { playKey } from '../sound'
+
+type Tab = {
+  id: string
+  title: string
+  cwd: string
+}
+
+let tabCounter = 0
+
+function nextTab(): Tab {
+  tabCounter += 1
+  return { id: `tab-${tabCounter}`, title: 'zsh', cwd: '' }
+}
+
+export function TerminalCard({
+  config,
+  fontSize,
+  home
+}: {
+  config: TerminalSettings
+  fontSize: number
+  home: string
+}): ReactElement {
+  const [tabs, setTabs] = useState<Tab[]>(() => [nextTab()])
+  const [activeId, setActiveId] = useState(() => tabs[0]?.id ?? 'tab-1')
+
+  const openTab = useCallback(() => {
+    const tab = nextTab()
+    setTabs((previous) => [...previous, tab])
+    setActiveId(tab.id)
+  }, [])
+
+  const closeTab = useCallback(
+    (id: string) => {
+      if (tabs.length <= 1) return
+      const index = tabs.findIndex((tab) => tab.id === id)
+      const next = tabs.filter((tab) => tab.id !== id)
+      setTabs(next)
+      if (activeId === id) {
+        setActiveId(next[Math.max(0, index - 1)]?.id ?? next[0].id)
+      }
+    },
+    [tabs, activeId]
+  )
+
+  const updateCwd = useCallback(
+    (id: string, cwd: string) => {
+      setTabs((previous) =>
+        previous.map((tab) =>
+          tab.id === id
+            ? {
+                ...tab,
+                cwd,
+                title: cwd === home ? '~' : baseName(cwd) || 'zsh'
+              }
+            : tab
+        )
+      )
+      if (id === activeId) setActiveCwd(cwd)
+    },
+    [activeId, home]
+  )
+
+  const activeTab = tabs.find((tab) => tab.id === activeId)
+
+  useEffect(() => {
+    if (activeTab?.cwd) setActiveCwd(activeTab.cwd)
+  }, [activeTab?.id, activeTab?.cwd])
+
+  return (
+    <section className="card terminal-card" aria-label="Terminal">
+      <CornerTicks />
+      <header className="term-head">
+        <span className="card-title">Terminal</span>
+        <div className="term-tabs" role="tablist">
+          {tabs.map((tab) => (
+            <div
+              key={tab.id}
+              role="tab"
+              tabIndex={0}
+              aria-selected={tab.id === activeId}
+              className={cx('term-tab', tab.id === activeId && 'is-active')}
+              onClick={() => setActiveId(tab.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') setActiveId(tab.id)
+              }}
+            >
+              <span className="term-tab-title">{tab.title}</span>
+              {tabs.length > 1 ? (
+                <button
+                  type="button"
+                  className="term-tab-close"
+                  aria-label="Close tab"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    closeTab(tab.id)
+                  }}
+                >
+                  x
+                </button>
+              ) : null}
+            </div>
+          ))}
+          <button type="button" className="term-tab-new" aria-label="New tab" onClick={openTab}>
+            +
+          </button>
+        </div>
+        <span className="card-meta">
+          {activeTab?.cwd ? shortPath(activeTab.cwd, home) : config.shell.split('/').pop()}
+        </span>
+      </header>
+
+      <div className="term-body">
+        {tabs.map((tab) => (
+          <TerminalPane
+            key={tab.id}
+            tabId={tab.id}
+            active={tab.id === activeId}
+            config={config}
+            fontSize={fontSize}
+            onCwd={updateCwd}
+            onNewTab={openTab}
+            onCloseTab={closeTab}
+            onActivate={() => setActiveId(tab.id)}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function TerminalPane({
+  tabId,
+  active,
+  config,
+  fontSize,
+  onCwd,
+  onNewTab,
+  onCloseTab,
+  onActivate
+}: {
+  tabId: string
+  active: boolean
+  config: TerminalSettings
+  fontSize: number
+  onCwd: (id: string, cwd: string) => void
+  onNewTab: () => void
+  onCloseTab: (id: string) => void
+  onActivate: () => void
+}): ReactElement {
+  const theme = useTheme()
+  const containerRef = useRef<HTMLDivElement>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const fitRef = useRef<FitAddon | null>(null)
+  const sessionRef = useRef<string | null>(null)
+  const pendingRef = useRef<string[]>([])
+  const activeRef = useRef(active)
+  activeRef.current = active
+  const [error, setError] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+
+  const callbacksRef = useRef({ onCwd, onNewTab, onCloseTab })
+  callbacksRef.current = { onCwd, onNewTab, onCloseTab }
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+
+    const term = new Terminal({
+      fontFamily: `${config.fontFamily}, "SFMono-Regular", Menlo, monospace`,
+      fontSize,
+      lineHeight: config.lineHeight,
+      cursorStyle: config.cursorStyle,
+      cursorBlink: config.cursorBlink,
+      scrollback: config.scrollback,
+      macOptionIsMeta: config.macOptionIsMeta,
+      allowTransparency: false,
+      theme: xtermTheme(theme)
+    })
+
+    termRef.current = term
+    const fit = new FitAddon()
+    fitRef.current = fit
+    term.loadAddon(fit)
+
+    let webgl: WebglAddon | null = null
+    if (config.renderer === 'webgl') {
+      try {
+        webgl = new WebglAddon()
+        term.loadAddon(webgl)
+        webgl.onContextLoss(() => {
+          try {
+            webgl?.dispose()
+          } catch {
+            // Already disposed.
+          }
+          webgl = null
+        })
+      } catch {
+        webgl = null
+      }
+    }
+
+    term.loadAddon(
+      new WebLinksAddon((event, uri) => {
+        event.preventDefault()
+        void window.zshell.app.openExternal(uri)
+      })
+    )
+
+    term.open(container)
+    requestAnimationFrame(() => {
+      try {
+        fit.fit()
+      } catch {
+        // Container not measurable yet.
+      }
+    })
+
+    let disposed = false
+    const early = new Map<string, string>()
+
+    const dataOff = window.zshell.pty.onData((event) => {
+      if (event.id === sessionRef.current) {
+        term.write(event.data)
+        return
+      }
+      const current = early.get(event.id) ?? ''
+      if (current.length < 128 * 1024) {
+        early.set(event.id, current + event.data)
+      }
+    })
+
+    const exitOff = window.zshell.pty.onExit((event) => {
+      if (event.id !== sessionRef.current) return
+      term.write(`\r\n\x1b[2m[process exited ${event.exitCode}]\x1b[0m\r\n`)
+    })
+
+    const cwdOff = window.zshell.pty.onCwd((event) => {
+      if (event.id !== sessionRef.current) return
+      callbacksRef.current.onCwd(tabId, event.cwd)
+    })
+
+    const inputDisposable = term.onData((data) => {
+      playKey()
+      if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
+      else pendingRef.current.push(data)
+    })
+
+    const resizeDisposable = term.onResize(({ cols, rows }) => {
+      if (sessionRef.current) window.zshell.pty.resize(sessionRef.current, cols, rows)
+    })
+
+    const osc = term.parser.registerOscHandler(7, (data) => {
+      const match = /^file:\/\/[^/]*(\/.*)$/.exec(data)
+      if (match) {
+        try {
+          callbacksRef.current.onCwd(tabId, decodeURIComponent(match[1]))
+        } catch {
+          // Malformed OSC 7 payload.
+        }
+      }
+      return false
+    })
+
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type !== 'keydown') return true
+      const key = event.key.toLowerCase()
+
+      if (event.metaKey && key === 'c' && term.hasSelection()) {
+        void window.zshell.app.clipboardWrite(term.getSelection())
+        event.preventDefault()
+        return false
+      }
+
+      if (event.metaKey && key === 'v') {
+        void window.zshell.app.clipboardRead().then((text) => {
+          if (text) term.paste(text)
+        })
+        event.preventDefault()
+        return false
+      }
+
+      if (event.metaKey && key === 'k') {
+        term.clear()
+        event.preventDefault()
+        return false
+      }
+
+      if (event.metaKey && key === 't') {
+        event.preventDefault()
+        callbacksRef.current.onNewTab()
+        return false
+      }
+
+      if (event.metaKey && key === 'w') {
+        event.preventDefault()
+        callbacksRef.current.onCloseTab(tabId)
+        return false
+      }
+
+      return true
+    })
+
+    const observer = new ResizeObserver(() => {
+      if (!activeRef.current) return
+      try {
+        fit.fit()
+      } catch {
+        // Hidden pane.
+      }
+    })
+    observer.observe(container)
+
+    void window.zshell.pty
+      .create({
+        shell: config.shell,
+        args: config.args,
+        cwd: config.cwd,
+        cols: term.cols,
+        rows: term.rows,
+        shellIntegration: config.shellIntegration
+      })
+      .then((session) => {
+        if (disposed) {
+          window.zshell.pty.dispose(session.id)
+          return
+        }
+        sessionRef.current = session.id
+        callbacksRef.current.onCwd(tabId, session.cwd)
+        const buffered = early.get(session.id)
+        if (buffered) term.write(buffered)
+        early.clear()
+        for (const chunk of pendingRef.current) {
+          window.zshell.pty.input(session.id, chunk)
+        }
+        pendingRef.current = []
+      })
+      .catch((reason: unknown) => {
+        if (!disposed) setError(reason instanceof Error ? reason.message : String(reason))
+      })
+
+    return () => {
+      disposed = true
+      dataOff()
+      exitOff()
+      cwdOff()
+      inputDisposable.dispose()
+      resizeDisposable.dispose()
+      osc.dispose()
+      observer.disconnect()
+      try {
+        webgl?.dispose()
+      } catch {
+        // Already disposed.
+      }
+      term.dispose()
+      termRef.current = null
+      if (sessionRef.current) window.zshell.pty.dispose(sessionRef.current)
+    }
+    // The terminal session is created once per tab. Config changes apply to new tabs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.theme = xtermTheme(theme)
+  }, [theme])
+
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+    term.options.fontSize = fontSize
+    requestAnimationFrame(() => {
+      try {
+        fitRef.current?.fit()
+      } catch {
+        // Hidden pane.
+      }
+    })
+  }, [fontSize])
+
+  useEffect(() => {
+    if (!active) return
+    requestAnimationFrame(() => {
+      try {
+        fitRef.current?.fit()
+      } catch {
+        // Not measurable yet.
+      }
+      termRef.current?.focus()
+    })
+
+    const write = (data: string): void => {
+      if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
+      else pendingRef.current.push(data)
+    }
+    return registerWriter(write, () => termRef.current?.clear())
+  }, [active])
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
+    event.preventDefault()
+    const file = event.dataTransfer.files[0]
+    if (!file) return
+    const filePath = window.zshell.app.getPathForFile(file)
+    if (!filePath) return
+    termRef.current?.paste(quotePath(filePath))
+    termRef.current?.focus()
+  }
+
+  const copySelection = (): void => {
+    const term = termRef.current
+    if (!term?.hasSelection()) return
+    void window.zshell.app.clipboardWrite(term.getSelection())
+    setMenu(null)
+  }
+
+  const paste = (): void => {
+    void window.zshell.app.clipboardRead().then((text) => {
+      if (text) termRef.current?.paste(text)
+    })
+    setMenu(null)
+  }
+
+  return (
+    <div
+      className={cx('term-pane', active && 'is-active')}
+      onMouseDown={onActivate}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        setMenu({ x: event.clientX, y: event.clientY })
+      }}
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={handleDrop}
+    >
+      <div ref={containerRef} className="term-xterm" />
+      {error ? (
+        <div className="term-error">
+          <div className="error-label">PTY FAULT</div>
+          <p>{error}</p>
+        </div>
+      ) : null}
+      {menu ? (
+        <>
+          <div className="term-menu-backdrop" onClick={() => setMenu(null)} />
+          <div className="term-menu" style={{ left: menu.x, top: menu.y }}>
+            <button type="button" onClick={copySelection} disabled={!termRef.current?.hasSelection()}>
+              Copy
+            </button>
+            <button type="button" onClick={paste}>
+              Paste
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                termRef.current?.selectAll()
+                setMenu(null)
+              }}
+            >
+              Select all
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                termRef.current?.clear()
+                setMenu(null)
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </>
+      ) : null}
+    </div>
+  )
+}

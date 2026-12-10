@@ -1,0 +1,98 @@
+import {
+  contextBridge,
+  ipcRenderer,
+  webUtils,
+  type IpcRendererEvent
+} from 'electron'
+import { CH } from '../shared/channels'
+import type {
+  ConfigPayload,
+  Domain,
+  ExecRequest,
+  HttpGetRequest,
+  MediaControl,
+  MetricSample,
+  PtyCreateOptions,
+  PtyCwdEvent,
+  PtyDataEvent,
+  PtyExitEvent,
+  ZShellApi
+} from '../shared/types'
+
+function on<T>(channel: string, callback: (payload: T) => void): () => void {
+  const listener = (_event: IpcRendererEvent, payload: T): void => callback(payload)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
+const api: ZShellApi = {
+  config: {
+    get: () => ipcRenderer.invoke(CH.configGet),
+    reload: () => ipcRenderer.invoke(CH.configReload),
+    open: () => ipcRenderer.invoke(CH.configOpen),
+    onChanged: (callback: (payload: ConfigPayload) => void) =>
+      on<ConfigPayload>(CH.configChanged, callback)
+  },
+  themes: {
+    list: () => ipcRenderer.invoke(CH.themesList)
+  },
+  app: {
+    info: () => ipcRenderer.invoke(CH.appInfo),
+    openExternal: (url: string) => ipcRenderer.invoke(CH.appOpenExternal, url),
+    clipboardRead: () => ipcRenderer.invoke(CH.clipboardRead),
+    clipboardWrite: (text: string) => ipcRenderer.invoke(CH.clipboardWrite, text),
+    getPathForFile: (file: File) => {
+      try {
+        return webUtils.getPathForFile(file)
+      } catch {
+        return ''
+      }
+    },
+    detachWidget: (id: string) => ipcRenderer.invoke(CH.windowDetach, id),
+    onFocusToggle: (callback: () => void) => on<void>(CH.uiFocusToggle, callback)
+  },
+  pty: {
+    create: (options: PtyCreateOptions) => ipcRenderer.invoke(CH.ptyCreate, options),
+    input: (id: string, data: string) => ipcRenderer.send(CH.ptyInput, id, data),
+    resize: (id: string, cols: number, rows: number) =>
+      ipcRenderer.send(CH.ptyResize, id, cols, rows),
+    dispose: (id: string) => ipcRenderer.send(CH.ptyDispose, id),
+    onData: (callback: (event: PtyDataEvent) => void) => on<PtyDataEvent>(CH.ptyData, callback),
+    onExit: (callback: (event: PtyExitEvent) => void) => on<PtyExitEvent>(CH.ptyExit, callback),
+    onCwd: (callback: (event: PtyCwdEvent) => void) => on<PtyCwdEvent>(CH.ptyCwd, callback)
+  },
+  metrics: {
+    subscribe: (id: string, domain: Domain, interval: number) =>
+      ipcRenderer.send(CH.metricsSubscribe, id, domain, interval),
+    unsubscribe: (id: string) => ipcRenderer.send(CH.metricsUnsubscribe, id),
+    onData: (callback: (sample: MetricSample) => void) =>
+      on<MetricSample>(CH.metricsData, callback)
+  },
+  exec: {
+    run: (request: ExecRequest) => ipcRenderer.invoke(CH.execRun, request)
+  },
+  http: {
+    get: (request: HttpGetRequest) => ipcRenderer.invoke(CH.httpGet, request),
+    probe: (url: string, timeout?: number) =>
+      ipcRenderer.invoke(CH.httpProbe, url, timeout)
+  },
+  fs: {
+    list: (path: string, showHidden: boolean) =>
+      ipcRenderer.invoke(CH.fsList, path, showHidden),
+    tail: (path: string, maxLines: number) =>
+      ipcRenderer.invoke(CH.fsTail, path, maxLines)
+  },
+  media: {
+    get: (player: string) => ipcRenderer.invoke(CH.mediaGet, player),
+    control: (player: string, action: MediaControl) =>
+      ipcRenderer.invoke(CH.mediaControl, player, action)
+  },
+  window: {
+    detach: (id: string) => ipcRenderer.invoke(CH.windowDetach, id),
+    close: () => ipcRenderer.send(CH.windowClose),
+    minimize: () => ipcRenderer.send(CH.windowMinimize),
+    toggleFullscreen: () => ipcRenderer.send(CH.windowFullscreen)
+  }
+}
+
+contextBridge.exposeInMainWorld('zshell', api)

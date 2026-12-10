@@ -1,0 +1,47 @@
+{
+  "name": "blade",
+  "label": "Blade",
+  "colors": {
+    "bg": "#0b0507",
+    "bgAlt": "#12080a",
+    "panel": "rgba(255,107,74,0.04)",
+    "panelStrong": "rgba(255,107,74,0.08)",
+    "line": "rgba(255,107,74,0.20)",
+    "lineStrong": "rgba(255,107,74,0.38)",
+    "text": "#f1d9cf",
+    "dim": "#a4796d",
+    "faint": "#5e3a33",
+    "accent": "#ff6b4a",
+    "accentSoft": "rgba(255,107,74,0.16)",
+    "ok": "#7ee0b0",
+    "warn": "#ffb347",
+    "danger": "#ff3355",
+    "grid": "rgba(255,107,74,0.05)"
+  },
+  "terminal": {
+    "background": "#0b0507",
+    "foreground": "#f1d9cf",
+    "cursor": "#ff6b4a",
+    "cursorAccent": "#0b0507",
+    "selectionBackground": "rgba(255,107,74,0.30)",
+    "palette": [
+      "#0b0507",
+      "#ff3355",
+      "#7ee0b0",
+      "#ffb347",
+      "#7fa8c9",
+      "#d59ad6",
+      "#ff8a66",
+      "#f1d9cf",
+      "#5e3a33",
+      "#ff6b7d",
+      "#a6f0cb",
+      "#ffd08a",
+      "#a3c6e0",
+      "#e8b7e6",
+      "#ffb59c",
+      "#ffffff"
+    ]
+  },
+  "effects": { "glow": 0.6, "scanlines": 0.04 }
+}

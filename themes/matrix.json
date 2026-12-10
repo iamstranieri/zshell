@@ -1,0 +1,47 @@
+{
+  "name": "matrix",
+  "label": "Matrix",
+  "colors": {
+    "bg": "#030904",
+    "bgAlt": "#051006",
+    "panel": "rgba(67,255,122,0.035)",
+    "panelStrong": "rgba(67,255,122,0.07)",
+    "line": "rgba(67,255,122,0.20)",
+    "lineStrong": "rgba(67,255,122,0.36)",
+    "text": "#c8f7d2",
+    "dim": "#6aa878",
+    "faint": "#33543a",
+    "accent": "#43ff7a",
+    "accentSoft": "rgba(67,255,122,0.14)",
+    "ok": "#43ff7a",
+    "warn": "#d7ff5a",
+    "danger": "#ff5d73",
+    "grid": "rgba(67,255,122,0.05)"
+  },
+  "terminal": {
+    "background": "#030904",
+    "foreground": "#9df5a8",
+    "cursor": "#43ff7a",
+    "cursorAccent": "#030904",
+    "selectionBackground": "rgba(67,255,122,0.26)",
+    "palette": [
+      "#030904",
+      "#ff5d73",
+      "#43ff7a",
+      "#d7ff5a",
+      "#5ad0a0",
+      "#8affc0",
+      "#7dffb0",
+      "#c8f7d2",
+      "#33543a",
+      "#ff8a9b",
+      "#8dffb4",
+      "#eaff9a",
+      "#8fe8c4",
+      "#b6ffd8",
+      "#b6f7cc",
+      "#ffffff"
+    ]
+  },
+  "effects": { "glow": 0.5, "scanlines": 0.03 }
+}

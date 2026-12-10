@@ -1,0 +1,47 @@
+{
+  "name": "nord",
+  "label": "Nord",
+  "colors": {
+    "bg": "#0b1016",
+    "bgAlt": "#0e151d",
+    "panel": "rgba(136,192,208,0.04)",
+    "panelStrong": "rgba(136,192,208,0.08)",
+    "line": "rgba(136,192,208,0.20)",
+    "lineStrong": "rgba(136,192,208,0.36)",
+    "text": "#d8dee9",
+    "dim": "#7b8b9e",
+    "faint": "#46566a",
+    "accent": "#88c0d0",
+    "accentSoft": "rgba(136,192,208,0.14)",
+    "ok": "#a3be8c",
+    "warn": "#ebcb8b",
+    "danger": "#bf616a",
+    "grid": "rgba(136,192,208,0.05)"
+  },
+  "terminal": {
+    "background": "#0b1016",
+    "foreground": "#d8dee9",
+    "cursor": "#88c0d0",
+    "cursorAccent": "#0b1016",
+    "selectionBackground": "rgba(136,192,208,0.28)",
+    "palette": [
+      "#3b4252",
+      "#bf616a",
+      "#a3be8c",
+      "#ebcb8b",
+      "#81a1c1",
+      "#b48ead",
+      "#88c0d0",
+      "#e5e9f0",
+      "#4c566a",
+      "#d08770",
+      "#b9d4a3",
+      "#f0d9a0",
+      "#9fbfd8",
+      "#c9a5c4",
+      "#9fd6e2",
+      "#eceff4"
+    ]
+  },
+  "effects": { "glow": 0.35, "scanlines": 0.02 }
+}
