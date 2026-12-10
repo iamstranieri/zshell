@@ -10,6 +10,7 @@ import { Topbar } from './components/Topbar'
 import { BootScreen } from './components/BootScreen'
 import { FirstRunToast } from './components/FirstRunToast'
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher'
+import { SettingsPanel, type SettingsTab } from './components/SettingsPanel'
 import { IncidentMonitor } from './components/IncidentMonitor'
 import { Empty, cx } from './components/ui'
 import { WidgetErrorBoundary, WidgetFrame, ErrorState } from './components/frame'
@@ -33,6 +34,8 @@ export function App(): ReactElement {
   )
   const [workspaceOpen, setWorkspaceOpen] = useState(false)
   const [workspaceWipe, setWorkspaceWipe] = useState(0)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('app')
   const fontInitialized = useRef(false)
   const cwd = useTerminalCwd()
 
@@ -69,11 +72,17 @@ export function App(): ReactElement {
       setWorkspaceOpen((value) => !value)
     })
 
+    const offSettings = window.zshell.app.onSettings(() => {
+      setSettingsTab('app')
+      setSettingsOpen(true)
+    })
+
     return () => {
       active = false
       offConfig()
       offFocus()
       offWorkspace()
+      offSettings()
     }
   }, [])
 
@@ -269,6 +278,10 @@ export function App(): ReactElement {
               focusMode={focusMode}
               workspace={activeWorkspace}
               onOpenWorkspaces={() => setWorkspaceOpen(true)}
+              onOpenSettings={() => {
+                setSettingsTab('app')
+                setSettingsOpen(true)
+              }}
               onToggleFocus={() => setFocusMode((value) => !value)}
             />
 
@@ -349,6 +362,25 @@ export function App(): ReactElement {
                 active={activeWorkspace}
                 onSelect={selectWorkspace}
                 onClose={() => setWorkspaceOpen(false)}
+                onManage={() => {
+                  setWorkspaceOpen(false)
+                  setSettingsTab('workspaces')
+                  setSettingsOpen(true)
+                }}
+              />
+            ) : null}
+
+            {settingsOpen ? (
+              <SettingsPanel
+                config={payload.config}
+                themes={themes}
+                path={payload.path}
+                initialTab={settingsTab}
+                onClose={() => setSettingsOpen(false)}
+                onSaved={(next) => {
+                  setPayload(next)
+                  setSettingsOpen(false)
+                }}
               />
             ) : null}
 

@@ -26,9 +26,11 @@ import {
   initConfig,
   openConfig,
   reloadConfig,
+  saveConfig,
   activateWorkspace
 } from './config'
 import { listThemes } from './themes'
+import { checkForUpdate } from './update'
 import {
   removeWindow,
   setSuspended,
@@ -184,6 +186,7 @@ function registerIpc(): void {
 
   ipcMain.handle(CH.configGet, () => getConfigPayload())
   ipcMain.handle(CH.configReload, () => reloadConfig())
+  ipcMain.handle(CH.configSave, (_event, config: unknown) => saveConfig(config))
   ipcMain.handle(CH.configOpen, () => openConfig())
   ipcMain.handle(CH.workspaceActivate, (_event, manual: string | null) =>
     activateWorkspace(typeof manual === 'string' ? manual : null)
@@ -202,6 +205,8 @@ function registerIpc(): void {
     userData: app.getPath('userData'),
     startedAt
   }))
+
+  ipcMain.handle(CH.appUpdateCheck, (_event, force: boolean) => checkForUpdate(!!force))
 
   ipcMain.handle(CH.appOpenExternal, async (_event, url: string) => {
     if (typeof url !== 'string') return
@@ -294,6 +299,11 @@ function buildMenu(): void {
         { role: 'about' },
         { type: 'separator' },
         { label: 'Open Config', accelerator: 'CmdOrCtrl+,', click: () => openConfig() },
+        {
+          label: 'Settings',
+          accelerator: 'CmdOrCtrl+Shift+,',
+          click: () => sendToFocused(CH.uiSettings)
+        },
         {
           label: 'Reload Config',
           accelerator: 'CmdOrCtrl+Shift+R',

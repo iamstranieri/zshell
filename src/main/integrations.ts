@@ -221,7 +221,7 @@ export async function listDir(input: string, showHidden: boolean): Promise<FsLis
           return {
             name: entry.name,
             path: full,
-            isDir: entry.isDirectory(),
+            isDir: info.isDirectory(),
             size: info.size,
             mtime: info.mtimeMs
           }

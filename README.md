@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.3.0.tgz
+npm install -g ./11metrics-zshell-0.4.0.tgz
 zshell
 ```
 
@@ -38,14 +38,16 @@ The first launch copies `config.example.json` to:
 ~/Library/Application Support/ZShell/config.json
 ```
 
-The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+P` opens the workspace switcher.
+The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+,` opens the settings panel, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+P` opens the workspace switcher.
+
+The version chip in the topbar opens the update panel. It shows the app version, runtime and install channel, and checks the npm registry only when you open it or press CHECK UPDATES. On npm and Homebrew installs, APPLY UPDATE writes the upgrade command into the active terminal. DMG installs open the release page.
 
 ### Direct download
 
-DMG builds are attached to the [v0.3.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.3.0):
+DMG builds are attached to the [v0.4.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.4.0):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.3.0/ZShell-0.3.0-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.3.0/ZShell-0.3.0-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.4.0/ZShell-0.4.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.4.0/ZShell-0.4.0-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -132,6 +134,7 @@ A workspace is a named layout that can follow the terminal working directory. Sw
 - A workspace with `widgets` must include a terminal. Use the same terminal `id` as the base config (`term`) to preserve the live session.
 - With no manual choice, the workspace follows the cwd. `Cmd+Shift+P` or `zshell workspace <name>` pins one; `zshell workspace auto` returns to the cwd match.
 - The manual choice is stored in `~/Library/Application Support/ZShell/workspace.json`.
+- `MANAGE` in the workspace switcher opens the settings panel on the Workspaces tab. Create, delete and edit workspaces there: name, label, theme, cwd matches, layout and effect overrides, and per-workspace widgets.
 
 ## Incidents
 
@@ -215,6 +218,8 @@ The config is JSON. `preset` supplies a base, and any section you include overri
 - A broken JSON file or an overlap keeps the last valid config active and shows a fault overlay with the exact path.
 - The file is watched. Save and the UI updates without restarting the terminal.
 
+The settings panel (topbar `SETTINGS` or `Cmd+Shift+,`) edits the same file through the schema. Tabs cover app, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates the whole config and rewrites the active file atomically. Saving writes the effective values, so anything inherited from a preset becomes explicit.
+
 The full example is `config.example.json`. Widget contracts and defaults live in `src/shared/widget-defs.ts`.
 
 ### Presets and themes
@@ -276,6 +281,19 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 }
 ```
 
+`filesystem` and `git` also write into the active terminal. The filesystem card follows the shell working directory. Click a folder name to browse it inside the card, or the arrow at the right edge to send `cd` to the active terminal. Clicking a file types its quoted path. `+N MORE` loads all remaining entries and the list scrolls inside the card. The git card follows the terminal directory, shows inline actions, and draws the working tree of changed files:
+
+```json
+"options": {
+  "followTerminal": true,
+  "showActions": true,
+  "showTree": true,
+  "treeLimit": 40
+}
+```
+
+`STATUS`, `PULL`, `PUSH`, `COMMIT` and `GRAPH` run against the card repository through `git -C`. `INIT` appears when the directory is not a repository. The commit form stages all changes before it writes the commit command into the terminal.
+
 `globe` takes coordinates:
 
 ```json
@@ -298,13 +316,14 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 - Links open in the default browser.
 - The shell starts through an isolated `ZDOTDIR` shim: `compinit` runs before your `.zshrc`, your normal startup files load, and OSC 7 reports the working directory after each prompt. Your dotfiles are not modified. Set `terminal.shellIntegration` to `false` to disable it.
 
-Window shortcuts: `Cmd+,` opens the config, `Cmd+Shift+R` reloads it, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+W` closes the window. `zshell --focus` starts directly in that mode.
+Window shortcuts: `Cmd+,` opens the config, `Cmd+Shift+,` opens settings, `Cmd+Shift+R` reloads it, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+W` closes the window. `zshell --focus` starts directly in that mode.
 
 ## Privacy and security
 
 - No telemetry.
 - Renderer runs with `contextIsolation`, sandboxing, and no Node integration. Strict CSP, no remote content.
-- Outbound HTTP only happens for widgets you configure: weather, probes, calendar, ticker, cloud, Home Assistant.
+- Outbound HTTP only happens for widgets you configure (weather, probes, calendar, ticker, cloud, Home Assistant) and for the version panel when you open it or press CHECK UPDATES. The check reads the npm registry for `@11metrics/zshell` and sends nothing else.
+- Update commands are written into the active terminal only after you press APPLY UPDATE and confirm. ZShell does not install anything by itself.
 - API tokens are read from environment variables named by `tokenRef`. They are never stored in the config.
 - `exec`, `launcher`, `git`, `docker`, `kubernetes`, and `tailscale` run local CLI commands from your config. Treat the config file as code.
 - The app spawns your login shell. Do not install it into an environment where that is not intended.

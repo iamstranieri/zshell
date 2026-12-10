@@ -3,6 +3,7 @@ import type { AppConfig, AppInfo, Theme, Workspace } from '../../shared/types'
 import { useMetric } from '../metrics'
 import { cx, useNow } from './ui'
 import { formatClock, formatUptime } from '../format'
+import { VersionMenu } from './VersionMenu'
 
 export function Topbar({
   config,
@@ -11,6 +12,7 @@ export function Topbar({
   focusMode,
   workspace,
   onOpenWorkspaces,
+  onOpenSettings,
   onToggleFocus
 }: {
   config: AppConfig
@@ -19,6 +21,7 @@ export function Topbar({
   focusMode: boolean
   workspace: Workspace | null
   onOpenWorkspaces: () => void
+  onOpenSettings: () => void
   onToggleFocus: () => void
 }): ReactElement {
   const now = useNow(1000)
@@ -99,6 +102,7 @@ export function Topbar({
       </div>
 
       <div className="topbar-actions">
+        <VersionMenu />
         {config.workspaces.length > 0 ? (
           <button
             type="button"
@@ -123,10 +127,10 @@ export function Topbar({
         <button
           type="button"
           className="top-button"
-          onClick={() => void window.zshell.config.open()}
-          title="Open config.json"
+          onClick={onOpenSettings}
+          title="Open settings (Cmd+Shift+,)"
         >
-          CONFIG
+          SETTINGS
         </button>
       </div>
     </header>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMetric, useSeries } from '../metrics'
-import { useTerminalCwd, writeToTerminal } from '../terminal'
+import { useTerminalCwd, cdInTerminal, writeToTerminal } from '../terminal'
 import { useNow } from '../components/ui'
 import { Bar, Chip, Empty, KV, Loading, Sparkline, cx } from '../components/ui'
 import {
@@ -372,6 +372,8 @@ export function FilesystemWidget({ options }: WidgetProps) {
   const { cwd, known } = useTerminalCwd()
   const info = useInfo()
   const [override, setOverride] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState('')
+  const [limit, setLimit] = useState(() => Number(options.maxEntries) || 8)
   const [state, setState] = useState<{
     path: string
     entries: any[]
@@ -383,7 +385,17 @@ export function FilesystemWidget({ options }: WidgetProps) {
     setOverride(null)
   }, [cwd])
 
+  useEffect(() => {
+    if (!feedback) return
+    const timer = setTimeout(() => setFeedback(''), 1800)
+    return () => clearTimeout(timer)
+  }, [feedback])
+
   const target = override ?? (known ? cwd : '')
+
+  useEffect(() => {
+    setLimit(Number(options.maxEntries) || 8)
+  }, [target, options.maxEntries])
 
   useEffect(() => {
     if (!target) return
@@ -421,9 +433,14 @@ export function FilesystemWidget({ options }: WidgetProps) {
   if (!target) return <Empty>WAITING FOR TERMINAL CWD</Empty>
   if (state.error) return <Empty>{state.error.toUpperCase()}</Empty>
 
-  const entries = state.entries.slice(0, options.maxEntries)
+  const entries = state.entries.slice(0, limit)
   const remaining = state.entries.length - entries.length
   const parent = target.split('/').slice(0, -1).join('/') || '/'
+
+  const jump = (path: string, name: string): void => {
+    const sent = cdInTerminal(path)
+    setFeedback(sent ? `CD ${name}` : 'NO ACTIVE TERMINAL')
+  }
 
   return (
     <div className="files">
@@ -431,6 +448,7 @@ export function FilesystemWidget({ options }: WidgetProps) {
         <span className="fs-path" title={state.path || target}>
           {shortPath(state.path || target, info.home)}
         </span>
+        {feedback ? <span className="fs-feedback">{feedback}</span> : null}
         {override ? (
           <button
             type="button"
@@ -447,23 +465,48 @@ export function FilesystemWidget({ options }: WidgetProps) {
       </div>
       <div className="fs-list">
         {entries.map((entry) => (
-          <button
-            type="button"
-            className={cx('fs-row', entry.isDir && 'is-dir')}
-            key={entry.path}
-            onClick={() => {
-              if (entry.isDir) setOverride(entry.path)
-              else writeToTerminal(quotePath(entry.path))
-            }}
-            title={entry.path}
-          >
-            <span className="fs-mark">{entry.isDir ? 'D' : 'F'}</span>
-            <span className="fs-name">{entry.name}</span>
-            <span className="fs-size mono">{entry.isDir ? '' : formatBytes(entry.size)}</span>
-          </button>
+          <div className={cx('fs-row', entry.isDir && 'is-dir')} key={entry.path}>
+            <button
+              type="button"
+              className="fs-open"
+              onClick={() => {
+                if (entry.isDir) {
+                  setOverride(entry.path)
+                  return
+                }
+                const sent = writeToTerminal(quotePath(entry.path))
+                setFeedback(sent ? 'PATH SENT' : 'NO ACTIVE TERMINAL')
+              }}
+              title={entry.path}
+            >
+              <span className="fs-mark">{entry.isDir ? 'D' : 'F'}</span>
+              <span className="fs-name">{entry.name}</span>
+              <span className="fs-size mono">{entry.isDir ? '' : formatBytes(entry.size)}</span>
+            </button>
+            {entry.isDir ? (
+              <button
+                type="button"
+                className="fs-jump"
+                aria-label={`cd to ${entry.name} in the active terminal`}
+                title={known ? `cd ${entry.path}` : 'Terminal not ready'}
+                disabled={!known}
+                onClick={() => jump(entry.path, entry.name)}
+              >
+                <span className="fs-jump-icon" aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
         ))}
         {entries.length === 0 && !state.loading ? <Empty>EMPTY DIRECTORY</Empty> : null}
-        {remaining > 0 ? <div className="fs-more">+{remaining} MORE</div> : null}
+        {remaining > 0 ? (
+          <button
+            type="button"
+            className="fs-more"
+            onClick={() => setLimit(state.entries.length)}
+          >
+            +{remaining} MORE
+          </button>
+        ) : null}
       </div>
     </div>
   )

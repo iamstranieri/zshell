@@ -2,6 +2,28 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.4.0] - 2026-12-10
+
+### Added
+
+- Shared shell bridge for widgets: commands run in the active terminal tab, and panels report when no terminal is ready.
+- Filesystem jump arrows send `cd` to the active terminal while the card keeps its own browsing and follow-terminal behavior.
+- Git actions for `STATUS`, `PULL`, `PUSH`, `COMMIT`, `GRAPH` and `INIT`, with an inline commit message form.
+- Git working tree drawn in the card with directory rails, status marks and color by change type.
+- Version chip in the topbar with an update panel: installed version, runtime, install channel, manual update check against the npm registry, and one-click update commands for npm and Homebrew installs.
+- Settings panel for the active config: app and theme, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates with the shared schema and rewrites the JSON atomically.
+- Workspace management from the panel: create, delete, rename, theme, cwd matches, layout and effect overrides, and a MANAGE action in the workspace switcher.
+
+### Changed
+
+- Launcher and incident actions use the same shell bridge as the filesystem and git cards.
+- The filesystem `+N MORE` control loads all remaining entries, and the entry list scrolls inside the card.
+
+### Fixed
+
+- The filesystem list no longer hides entries behind a dead `+N MORE` label.
+- Symlinked directories are listed as directories, so they get the cd arrow.
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

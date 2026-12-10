@@ -6,9 +6,11 @@ import type {
   AppConfig,
   ConfigIssue,
   ConfigPayload,
+  ConfigSaveResult,
   WorkspaceState
 } from '../shared/types'
 import { mergeConfig, parseConfig } from '../shared/schema'
+import { stripRuntimeConfig } from '../shared/config-clean'
 import { loadTheme } from './themes'
 import tronPreset from '../../presets/tron.json'
 
@@ -145,6 +147,49 @@ export function getConfigPayload(): ConfigPayload {
 
 export function getConfigPath(): string {
   return activePath
+}
+
+function cleanConfig(config: AppConfig): AppConfig {
+  return stripRuntimeConfig(config) as AppConfig
+}
+
+export function saveConfig(input: unknown): ConfigSaveResult {
+  if (!activePath) activePath = resolveConfigPath()
+
+  const result = parseConfig(stripRuntimeConfig(input))
+  const blocking = result.warnings.filter(
+    (warning) => warning.path.startsWith('workspaces.') || warning.path.startsWith('incidents.')
+  )
+
+  if (!result.config || result.errors.length > 0 || blocking.length > 0) {
+    return {
+      ok: false,
+      payload: getConfigPayload(),
+      errors: [...result.errors, ...blocking]
+    }
+  }
+
+  const clean = cleanConfig(result.config)
+
+  try {
+    const next = `${activePath}.tmp`
+    fs.mkdirSync(path.dirname(activePath), { recursive: true })
+    fs.writeFileSync(next, `${JSON.stringify(clean, null, 2)}\n`)
+    fs.renameSync(next, activePath)
+  } catch (error) {
+    return {
+      ok: false,
+      payload: getConfigPayload(),
+      errors: [
+        {
+          path: activePath,
+          message: error instanceof Error ? error.message : 'Cannot write config'
+        }
+      ]
+    }
+  }
+
+  return { ok: true, payload: reloadConfig(), errors: [] }
 }
 
 export function reloadConfig(): ConfigPayload {

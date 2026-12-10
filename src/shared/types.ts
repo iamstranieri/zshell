@@ -175,6 +175,25 @@ export type AppInfo = {
   startedAt: number
 }
 
+export type ConfigSaveResult = {
+  ok: boolean
+  payload: ConfigPayload
+  errors: ConfigIssue[]
+}
+
+export type UpdateChannel = 'npm' | 'homebrew' | 'dmg' | 'dev'
+
+export type UpdateInfo = {
+  current: string
+  latest: string | null
+  available: boolean
+  channel: UpdateChannel
+  command: string | null
+  releasesUrl: string
+  checkedAt: number
+  error?: string
+}
+
 export type PtyCreateOptions = {
   shell: string
   args: string[]
@@ -280,6 +299,7 @@ export type ZShellApi = {
   config: {
     get: () => Promise<ConfigPayload>
     reload: () => Promise<ConfigPayload>
+    save: (config: AppConfig) => Promise<ConfigSaveResult>
     open: () => Promise<void>
     onChanged: (callback: (payload: ConfigPayload) => void) => Unsubscribe
   }
@@ -288,6 +308,9 @@ export type ZShellApi = {
   }
   themes: {
     list: () => Promise<Theme[]>
+  }
+  update: {
+    check: (force?: boolean) => Promise<UpdateInfo>
   }
   app: {
     info: () => Promise<AppInfo>
@@ -298,6 +321,7 @@ export type ZShellApi = {
     detachWidget: (id: string) => Promise<void>
     onFocusToggle: (callback: () => void) => Unsubscribe
     onWorkspacePicker: (callback: () => void) => Unsubscribe
+    onSettings: (callback: () => void) => Unsubscribe
   }
   pty: {
     create: (options: PtyCreateOptions) => Promise<PtySession>

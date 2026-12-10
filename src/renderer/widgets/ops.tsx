@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { usePolling, Chip, Empty, Loading, NotConfigured, cx } from '../components/ui'
-import { useTerminalCwd, useTerminalKnown, writeToTerminal } from '../terminal'
-import { jsonPath, shortPath } from '../format'
+import { runInTerminal, useTerminalCwd, useTerminalKnown } from '../terminal'
+import { baseName, jsonPath, quotePath, shortPath } from '../format'
+import { buildGitTree, flattenGitTree, parseGitStatus, statusMark, statusTone } from '../git-tree'
 import { useInfo } from '../app-context'
 import type { WidgetProps } from './types'
 
@@ -15,6 +16,9 @@ export function GitWidget({ options }: WidgetProps) {
   const { cwd } = useTerminalCwd()
   const info = useInfo()
   const repoPath = options.repoPath || cwd
+  const [feedback, setFeedback] = useState('')
+  const [commitOpen, setCommitOpen] = useState(false)
+  const [message, setMessage] = useState('')
 
   const state = usePolling(
     async () => {
@@ -25,50 +29,188 @@ export function GitWidget({ options }: WidgetProps) {
         timeout: 6000
       })
       if (status.code !== 0) {
-        throw new Error(status.stderr || status.error || 'NOT A GIT REPOSITORY')
+        const message = status.stderr || status.error || 'NOT A GIT REPOSITORY'
+        if (/not a git repository/i.test(message)) {
+          return { repo: false as const, status: null, log: '' }
+        }
+        throw new Error(message)
       }
-      const log = await window.zshell.exec.run({
-        command: 'git log -1 --pretty=%h%x09%s',
-        cwd: repoPath,
-        timeout: 6000
-      })
-      return { status: status.stdout, log: log.stdout }
+      const parsed = parseGitStatus(status.stdout)
+      let log = ''
+      if (options.showLastCommit) {
+        const result = await window.zshell.exec.run({
+          command: 'git log -1 --pretty=%h%x09%s',
+          cwd: repoPath,
+          timeout: 6000
+        })
+        if (result.code === 0) log = result.stdout
+      }
+      return { repo: true as const, status: parsed, log }
     },
     5000,
     !!repoPath
   )
 
+  useEffect(() => {
+    if (!feedback) return
+    const timer = setTimeout(() => setFeedback(''), 1800)
+    return () => clearTimeout(timer)
+  }, [feedback])
+
   if (!repoPath) return <Empty>WAITING FOR TERMINAL CWD</Empty>
-  if (state.error) {
-    const message = /not a git repository/i.test(state.error)
-      ? 'NOT A GIT REPOSITORY'
-      : state.error
-    return <Empty>{message.toUpperCase()}</Empty>
-  }
+  if (state.error) return <Empty>{state.error.toUpperCase()}</Empty>
   if (!state.data) return <Loading />
 
-  const lines = asLines(state.data.status)
-  const header = lines[0] ?? ''
-  const branchMatch = /^## ([^.\s]+)/.exec(header)
-  const branch = (branchMatch?.[1] ?? header.replace(/^##\s*/, '')) || '--'
-  const ahead = /ahead (\d+)/.exec(header)?.[1]
-  const behind = /behind (\d+)/.exec(header)?.[1]
-  const dirty = lines.slice(1).length
+  const repoAbs =
+    repoPath === '~'
+      ? info.home
+      : repoPath.startsWith('~/')
+        ? `${info.home}${repoPath.slice(1)}`
+        : repoPath
+  const git = (args: string): string => `git -C ${quotePath(repoAbs)} ${args}`
+  const send = (command: string, label: string): void => {
+    const sent = runInTerminal(command)
+    setFeedback(sent ? `SENT ${label}` : 'NO ACTIVE TERMINAL')
+  }
+  const commit = (): void => {
+    const text = message.trim()
+    if (!text) return
+    send(`${git('add -A')} && ${git(`commit -m ${quotePath(text)}`)}`, 'COMMIT')
+    setCommitOpen(false)
+    setMessage('')
+  }
+
+  const commitForm = commitOpen ? (
+    <form
+      className="git-commit-form"
+      onSubmit={(event) => {
+        event.preventDefault()
+        commit()
+      }}
+    >
+      <input
+        className="git-commit-input"
+        value={message}
+        autoFocus
+        spellCheck={false}
+        placeholder="COMMIT MESSAGE"
+        aria-label="Commit message"
+        onChange={(event) => setMessage(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            setCommitOpen(false)
+            setMessage('')
+          }
+        }}
+      />
+      <button type="submit" className="mini-button" disabled={!message.trim()}>
+        OK
+      </button>
+    </form>
+  ) : null
+
+  const actions = options.showActions ? (
+    <div className="git-actions">
+      {state.data.repo ? (
+        <>
+          <button
+            type="button"
+            className="mini-button"
+            title={git('status')}
+            onClick={() => send(git('status'), 'STATUS')}
+          >
+            STATUS
+          </button>
+          <button
+            type="button"
+            className="mini-button"
+            title={git('pull --ff-only')}
+            onClick={() => send(git('pull --ff-only'), 'PULL')}
+          >
+            PULL
+          </button>
+          <button
+            type="button"
+            className="mini-button"
+            title={git('push')}
+            onClick={() => send(git('push'), 'PUSH')}
+          >
+            PUSH
+          </button>
+          <button
+            type="button"
+            className="mini-button"
+            title="Stage all and commit"
+            onClick={() => setCommitOpen((value) => !value)}
+          >
+            COMMIT
+          </button>
+          <button
+            type="button"
+            className="mini-button"
+            title={git('log --graph --oneline --decorate -20')}
+            onClick={() => send(git('log --graph --oneline --decorate -20'), 'GRAPH')}
+          >
+            GRAPH
+          </button>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="mini-button"
+          title={git('init')}
+          onClick={() => send(git('init'), 'INIT')}
+        >
+          INIT
+        </button>
+      )}
+    </div>
+  ) : null
+
+  if (!state.data.repo) {
+    return (
+      <div className="git">
+        <div className="stat-line">
+          <span className="hw-value">NO REPO</span>
+          <Chip tone="dim">INIT READY</Chip>
+        </div>
+        <div className="micro-row">
+          <span>PATH</span>
+          <span className="mono ellipsis" title={repoPath}>
+            {shortPath(repoPath, info.home)}
+          </span>
+        </div>
+        {actions}
+        {feedback ? <div className="git-feedback">{feedback}</div> : null}
+      </div>
+    )
+  }
+
+  const status = state.data.status
+  const dirty = status.files.length
   const [hash, subject] = state.data.log.split('\t')
+  const tree = buildGitTree(status.files)
+  const { rows, hidden } = flattenGitTree(tree, Number(options.treeLimit) || 40)
 
   return (
     <div className="git">
       <div className="stat-line">
-        <span className="hw-value">{branch}</span>
+        <span className="hw-value ellipsis" title={status.upstream ? `${status.branch} -> ${status.upstream}` : status.branch}>
+          {status.branch}
+        </span>
         <Chip tone={dirty > 0 ? 'warn' : 'ok'}>{dirty} DIRTY</Chip>
       </div>
       <div className="micro-row">
         <span>SYNC</span>
         <span className="mono">
-          {ahead ? `AHEAD ${ahead}` : ''} {behind ? `BEHIND ${behind}` : ''}
-          {!ahead && !behind ? 'CLEAN' : ''}
+          {status.ahead ? `AHEAD ${status.ahead}` : ''}
+          {status.ahead && status.behind ? ' ' : ''}
+          {status.behind ? `BEHIND ${status.behind}` : ''}
+          {!status.ahead && !status.behind ? 'CLEAN' : ''}
         </span>
       </div>
+      {actions}
+      {commitForm}
       {options.showLastCommit && hash ? (
         <div className="git-commit">
           <span className="mono tone-dim">{hash}</span>
@@ -77,6 +219,44 @@ export function GitWidget({ options }: WidgetProps) {
           </span>
         </div>
       ) : null}
+      {options.showTree ? (
+        dirty > 0 ? (
+          <div className="git-tree">
+            <div className="git-tree-root">
+              <span className="git-tree-glyph" aria-hidden="true" />
+              <span className="git-tree-name is-dir">{baseName(repoAbs)}</span>
+              <span className="git-tree-count">{dirty}</span>
+            </div>
+            {rows.map(({ node, depth }) => (
+              <div className="git-tree-row" key={node.path || node.name}>
+                <span className="git-tree-rails" aria-hidden="true">
+                  {Array.from({ length: depth }, (_, index) => (
+                    <span className="git-tree-rail" key={index} />
+                  ))}
+                </span>
+                <span className={cx('git-tree-mark', `tone-${statusTone(node.status)}`)}>
+                  {node.dir ? '' : statusMark(node.status)}
+                </span>
+                <span
+                  className={cx('git-tree-name', node.dir && 'is-dir')}
+                  title={
+                    node.status?.original
+                      ? `${node.status.original} -> ${node.path}`
+                      : node.path
+                  }
+                >
+                  {node.name}
+                  {node.dir ? '/' : ''}
+                </span>
+              </div>
+            ))}
+            {hidden > 0 ? <div className="git-tree-more">+{hidden} MORE</div> : null}
+          </div>
+        ) : (
+          <div className="git-tree-clean">WORKING TREE CLEAN</div>
+        )
+      ) : null}
+      {feedback ? <div className="git-feedback">{feedback}</div> : null}
       <div className="micro-row">
         <span>REPO</span>
         <span className="mono ellipsis" title={repoPath}>
@@ -314,7 +494,7 @@ export function LauncherWidget({ options }: WidgetProps) {
     if (button.confirm || options.confirm) {
       if (!window.confirm(`Run in terminal?\n\n${button.command}`)) return
     }
-    const ok = writeToTerminal(`${button.command}\r`)
+    const ok = runInTerminal(button.command)
     setFeedback(ok ? `SENT ${button.label}` : 'NO ACTIVE TERMINAL')
     setTimeout(() => setFeedback(''), 1800)
   }

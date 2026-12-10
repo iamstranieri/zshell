@@ -29,6 +29,7 @@ const api: ZShellApi = {
   config: {
     get: () => ipcRenderer.invoke(CH.configGet),
     reload: () => ipcRenderer.invoke(CH.configReload),
+    save: (config) => ipcRenderer.invoke(CH.configSave, config),
     open: () => ipcRenderer.invoke(CH.configOpen),
     onChanged: (callback: (payload: ConfigPayload) => void) =>
       on<ConfigPayload>(CH.configChanged, callback)
@@ -39,6 +40,9 @@ const api: ZShellApi = {
   },
   themes: {
     list: () => ipcRenderer.invoke(CH.themesList)
+  },
+  update: {
+    check: (force = false) => ipcRenderer.invoke(CH.appUpdateCheck, force)
   },
   app: {
     info: () => ipcRenderer.invoke(CH.appInfo),
@@ -55,7 +59,8 @@ const api: ZShellApi = {
     detachWidget: (id: string) => ipcRenderer.invoke(CH.windowDetach, id),
     onFocusToggle: (callback: () => void) => on<void>(CH.uiFocusToggle, callback),
     onWorkspacePicker: (callback: () => void) =>
-      on<void>(CH.uiWorkspacePicker, callback)
+      on<void>(CH.uiWorkspacePicker, callback),
+    onSettings: (callback: () => void) => on<void>(CH.uiSettings, callback)
   },
   pty: {
     create: (options: PtyCreateOptions) => ipcRenderer.invoke(CH.ptyCreate, options),

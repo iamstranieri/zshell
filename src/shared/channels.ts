@@ -1,11 +1,13 @@
 export const CH = {
   configGet: 'config:get',
   configReload: 'config:reload',
+  configSave: 'config:save',
   configOpen: 'config:open',
   configChanged: 'config:changed',
   workspaceActivate: 'workspace:activate',
   themesList: 'themes:list',
   appInfo: 'app:info',
+  appUpdateCheck: 'app:update-check',
   appOpenExternal: 'app:open-external',
   clipboardRead: 'app:clipboard-read',
   clipboardWrite: 'app:clipboard-write',
@@ -31,5 +33,6 @@ export const CH = {
   windowMinimize: 'window:minimize',
   windowFullscreen: 'window:fullscreen',
   uiFocusToggle: 'ui:focus-toggle',
-  uiWorkspacePicker: 'ui:workspace-picker'
+  uiWorkspacePicker: 'ui:workspace-picker',
+  uiSettings: 'ui:settings'
 } as const

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { quotePath } from './format'
 
 type CwdSnapshot = {
   cwd: string
@@ -49,6 +50,17 @@ export function writeToTerminal(data: string): boolean {
   if (!writer) return false
   writer(data)
   return true
+}
+
+export function runInTerminal(command: string): boolean {
+  const trimmed = String(command ?? '').replace(/\s+$/, '')
+  if (!trimmed) return false
+  return writeToTerminal(`${trimmed}\r`)
+}
+
+export function cdInTerminal(target: string): boolean {
+  if (!target) return false
+  return runInTerminal(`cd -- ${quotePath(target)}`)
 }
 
 export function clearActiveTerminal(): void {

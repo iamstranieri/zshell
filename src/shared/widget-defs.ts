@@ -238,13 +238,24 @@ export const WIDGET_LIST: WidgetDefinition[] = [
   {
     type: 'git',
     title: 'Git',
-    description: 'Branch, dirty files, ahead and behind, last commit.',
-    defaults: { followTerminal: true, repoPath: '', showRemote: true, showLastCommit: true },
+    description: 'Branch, dirty files, ahead and behind, quick actions and a drawn working tree.',
+    defaults: {
+      followTerminal: true,
+      repoPath: '',
+      showRemote: true,
+      showLastCommit: true,
+      showActions: true,
+      showTree: true,
+      treeLimit: 40
+    },
     schema: opt({
       followTerminal: z.boolean(),
       repoPath: z.string(),
       showRemote: z.boolean(),
-      showLastCommit: z.boolean()
+      showLastCommit: z.boolean(),
+      showActions: z.boolean(),
+      showTree: z.boolean(),
+      treeLimit: z.number().int().min(5).max(200)
     }),
     domains: []
   },

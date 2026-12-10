@@ -7,13 +7,15 @@ export function WorkspaceSwitcher({
   manual,
   active,
   onSelect,
-  onClose
+  onClose,
+  onManage
 }: {
   workspaces: Workspace[]
   manual: string | null
   active: Workspace | null
   onSelect: (name: string | null) => void
   onClose: () => void
+  onManage: () => void
 }): ReactElement {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -39,9 +41,14 @@ export function WorkspaceSwitcher({
               A manual choice overrides the terminal directory match.
             </div>
           </div>
-          <button type="button" className="mini-button" onClick={onClose}>
-            CLOSE
-          </button>
+          <div className="workspace-head-actions">
+            <button type="button" className="mini-button" onClick={onManage}>
+              MANAGE
+            </button>
+            <button type="button" className="mini-button" onClick={onClose}>
+              CLOSE
+            </button>
+          </div>
         </div>
 
         <div className="workspace-list">

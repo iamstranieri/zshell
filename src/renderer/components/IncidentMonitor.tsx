@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import type { Domain, IncidentRule, MetricSample } from '../../shared/types'
-import { writeToTerminal } from '../terminal'
+import { runInTerminal } from '../terminal'
 import { cx } from './ui'
 
 type ProbeState = {
@@ -264,7 +264,7 @@ export function IncidentMonitor({ rules }: { rules: IncidentRule[] }): ReactElem
 
   const runAction = (incident: ActiveIncident, action: { label: string; command: string; confirm?: boolean }): void => {
     if (action.confirm && !window.confirm(`Run in terminal?\n\n${action.command}`)) return
-    const sent = writeToTerminal(`${action.command}\r`)
+    const sent = runInTerminal(action.command)
     setFeedback(sent ? `SENT ${action.label}` : 'NO ACTIVE TERMINAL')
     if (feedbackTimer.current) clearTimeout(feedbackTimer.current)
     feedbackTimer.current = setTimeout(() => setFeedback(''), 2200)

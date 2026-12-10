@@ -388,6 +388,13 @@ function parseIncidents(raw: unknown[] | undefined): {
   return { incidents, warnings }
 }
 
+export function validateIncidents(raw: unknown): ConfigIssue[] {
+  if (!Array.isArray(raw)) {
+    return [{ path: 'incidents', message: 'Incidents must be an array' }]
+  }
+  return parseIncidents(raw).warnings
+}
+
 export function parseConfig(raw: unknown): ParseResult {
   const normalized = normalizeConfig(raw)
   const parsed = ConfigSchema.safeParse(normalized)
