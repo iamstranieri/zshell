@@ -6,7 +6,7 @@ All notable changes to ZShell are documented here. The format is based on Keep a
 
 ### Fixed
 
-- Restored the `zshell` bin entry. npm 11 removed the `./bin/zshell.cjs` form during publish, so 0.2.0 installed without a CLI command. Use 0.2.1.
+- Normalized the npm `bin` path to `bin/zshell.cjs`. npm 11 auto-corrected the leading `./` during the first publish; 0.2.1 ships the normalized form.
 - Package metadata normalized with `npm pkg fix`.
 
 ## [0.2.0] - 2026-12-10
