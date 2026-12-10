@@ -4,6 +4,11 @@ All notable changes to ZShell are documented here. The format is based on Keep a
 
 ## [0.2.1] - 2026-12-10
 
+### Distribution
+
+- Homebrew tap `iamstranieri/zshell` with a self-contained arm64 cask.
+- Self-contained CLI tarball attached to the v0.2.1 GitHub release.
+
 ### Fixed
 
 - Normalized the npm `bin` path to `bin/zshell.cjs`. npm 11 auto-corrected the leading `./` during the first publish; 0.2.1 ships the normalized form.

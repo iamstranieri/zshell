@@ -6,14 +6,14 @@ Everything visible is driven by JSON: theme, top bar, grid layout, widget list, 
 
 ## Requirements
 
-- macOS 13 or newer, arm64 or x64
-- Node.js 22.12 or newer for the CLI
-- Xcode Command Line Tools for the native node-pty rebuild: `xcode-select --install`
+- macOS 13 or newer
+- Node.js 22.12 or newer for the npm CLI, or Homebrew for the cask
+- Xcode Command Line Tools for the npm native rebuild: `xcode-select --install`
 - Zsh at `/bin/zsh` (the macOS default)
 
 ## Install
 
-The npm package is the distribution channel.
+The npm package and the Homebrew tap are the distribution channels.
 
 ```bash
 npm install -g @11metrics/zshell
@@ -40,7 +40,17 @@ The first launch copies `config.example.json` to:
 
 The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+F` toggles focus mode.
 
-A Homebrew formula is planned. There is no distributed DMG or signed .app. The CLI creates a local ZShell.app wrapper for the macOS Dock name and icon; it is not a release artifact. ZShell launches from the terminal, so it does not go through Gatekeeper.
+### Homebrew
+
+```bash
+brew tap iamstranieri/zshell
+brew trust iamstranieri/zshell
+brew install --cask iamstranieri/zshell/zshell
+```
+
+Requires macOS 13 or newer on Apple Silicon. The cask installs a self-contained CLI tarball, so it does not need Node.js or Xcode Command Line Tools. The app is ad-hoc signed, so the cask clears the quarantine attribute during install.
+
+The npm package and the Homebrew cask install the same `zshell` command. Use one or the other; both share `~/Library/Application Support/ZShell`. There is no DMG or notarized .app. Both run a local ZShell.app bundle from the terminal.
 
 If npm asks you to approve install scripts, approve the runtime package (`electron`) and `node-pty`. Both need their postinstall steps to run.
 
@@ -233,7 +243,7 @@ zshell --doctor
 
 `npm pack` includes the built `out/` tree, the CLI launcher, presets, themes, and `config.example.json`. `@electron/rebuild` is a runtime dependency because global installs must rebuild node-pty against the ZShell runtime ABI.
 
-The Homebrew formula will wrap the npm tarball, depend on node, and symlink the `zshell` bin. No cask, no .app.
+The Homebrew cask downloads the self-contained arm64 tarball from the GitHub release and links the `zshell` launcher. It does not use npm at install time. The cask lives in `iamstranieri/homebrew-zshell`.
 
 ## License
 
