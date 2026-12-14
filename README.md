@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.4.0.tgz
+npm install -g ./11metrics-zshell-0.5.0.tgz
 zshell
 ```
 
@@ -44,10 +44,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.4.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.4.0):
+DMG builds are attached to the [v0.5.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.5.0):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.4.0/ZShell-0.4.0-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.4.0/ZShell-0.4.0-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.5.0/ZShell-0.5.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.5.0/ZShell-0.5.0-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
