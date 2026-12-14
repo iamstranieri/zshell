@@ -16,6 +16,11 @@ import type {
   PtyCwdEvent,
   PtyDataEvent,
   PtyExitEvent,
+  VaultHostInput,
+  VaultKeyGenerateInput,
+  VaultPayload,
+  VaultScanInput,
+  VaultSnippetInput,
   ZShellApi
 } from '../shared/types'
 
@@ -103,6 +108,25 @@ const api: ZShellApi = {
     close: () => ipcRenderer.send(CH.windowClose),
     minimize: () => ipcRenderer.send(CH.windowMinimize),
     toggleFullscreen: () => ipcRenderer.send(CH.windowFullscreen)
+  },
+  vault: {
+    get: () => ipcRenderer.invoke(CH.vaultGet),
+    saveHost: (input: VaultHostInput) => ipcRenderer.invoke(CH.vaultSaveHost, input),
+    deleteHost: (id: string) => ipcRenderer.invoke(CH.vaultDeleteHost, id),
+    saveSnippet: (input: VaultSnippetInput) =>
+      ipcRenderer.invoke(CH.vaultSaveSnippet, input),
+    deleteSnippet: (id: string) => ipcRenderer.invoke(CH.vaultDeleteSnippet, id),
+    importSshConfig: () => ipcRenderer.invoke(CH.vaultImportSshConfig),
+    importKey: () => ipcRenderer.invoke(CH.vaultImportKey),
+    generateKey: (input: VaultKeyGenerateInput) =>
+      ipcRenderer.invoke(CH.vaultGenerateKey, input),
+    deleteKey: (id: string) => ipcRenderer.invoke(CH.vaultDeleteKey, id),
+    removeKnownHosts: (lines: string[]) =>
+      ipcRenderer.invoke(CH.vaultRemoveKnownHosts, lines),
+    scanKnownHost: (input: VaultScanInput) =>
+      ipcRenderer.invoke(CH.vaultScanKnownHost, input),
+    onChanged: (callback: (payload: VaultPayload) => void) =>
+      on<VaultPayload>(CH.vaultChanged, callback)
   }
 }
 

@@ -509,6 +509,17 @@ export const WIDGET_LIST: WidgetDefinition[] = [
       events: z.array(z.enum(['keypress', 'alert']))
     }),
     domains: []
+  },
+  {
+    type: 'vault',
+    title: 'SSH Vault',
+    description: 'Saved SSH hosts, keys, snippets and known hosts. Double-click a host to connect in the active terminal.',
+    defaults: { tab: 'hosts', showSidebar: true },
+    schema: opt({
+      tab: z.enum(['hosts', 'keys', 'snippets', 'known']),
+      showSidebar: z.boolean()
+    }),
+    domains: []
   }
 ]
 

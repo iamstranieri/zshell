@@ -34,5 +34,17 @@ export const CH = {
   windowFullscreen: 'window:fullscreen',
   uiFocusToggle: 'ui:focus-toggle',
   uiWorkspacePicker: 'ui:workspace-picker',
-  uiSettings: 'ui:settings'
+  uiSettings: 'ui:settings',
+  vaultGet: 'vault:get',
+  vaultChanged: 'vault:changed',
+  vaultSaveHost: 'vault:save-host',
+  vaultDeleteHost: 'vault:delete-host',
+  vaultSaveSnippet: 'vault:save-snippet',
+  vaultDeleteSnippet: 'vault:delete-snippet',
+  vaultImportSshConfig: 'vault:import-ssh-config',
+  vaultImportKey: 'vault:import-key',
+  vaultGenerateKey: 'vault:generate-key',
+  vaultDeleteKey: 'vault:delete-key',
+  vaultRemoveKnownHosts: 'vault:remove-known-hosts',
+  vaultScanKnownHost: 'vault:scan-known-host'
 } as const

@@ -65,7 +65,46 @@ export function applyWorkspace(base: AppConfig, workspace: Workspace | null): Ap
       theme: workspace.theme ?? base.app.theme,
       effects: { ...base.app.effects, ...workspace.effects }
     },
-    layout: workspace.widgets ? (workspace.layout ?? base.layout) : base.layout,
+    layout: workspace.layout ?? base.layout,
     widgets: workspace.widgets ?? base.widgets
   }
+}
+
+export function nextWorkspaceName(workspaces: Workspace[]): string {
+  const names = new Set(workspaces.map((workspace) => workspace.name))
+  let index = 1
+  while (names.has(`workspace-${index}`)) index += 1
+  return `workspace-${index}`
+}
+
+export function snapshotWorkspaceConfig(
+  base: AppConfig
+): Pick<Workspace, 'theme' | 'effects' | 'layout' | 'widgets'> {
+  return {
+    theme: base.app.theme,
+    effects: structuredClone(base.app.effects),
+    layout: structuredClone(base.layout),
+    widgets: structuredClone(base.widgets)
+  }
+}
+
+export function createWorkspace(base: AppConfig, workspaces: Workspace[]): Workspace {
+  const name = nextWorkspaceName(workspaces)
+  const number = name.replace(/^workspace-/, '')
+  return {
+    name,
+    label: `Workspace ${number}`,
+    ...snapshotWorkspaceConfig(base)
+  }
+}
+
+export function duplicateWorkspace(
+  source: Workspace,
+  workspaces: Workspace[]
+): Workspace {
+  const copy = structuredClone(source)
+  copy.name = nextWorkspaceName(workspaces)
+  copy.label = `${source.label} copy`.slice(0, 40)
+  delete copy.match
+  return copy
 }

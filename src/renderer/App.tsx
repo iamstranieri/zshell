@@ -196,7 +196,9 @@ export function App(): ReactElement {
       )
     }
 
-    const flush = ['globe', 'ambient', 'notes', 'logtail', 'exec'].includes(widget.type)
+    const flush = ['globe', 'ambient', 'notes', 'logtail', 'exec', 'vault'].includes(
+      widget.type
+    )
 
     return (
       <WidgetErrorBoundary title={title}>
@@ -328,8 +330,12 @@ export function App(): ReactElement {
                         gridColumn: `${widget.grid.col} / span ${widget.grid.w}`,
                         gridRow: `${widget.grid.row} / span ${widget.grid.h}`
                       }
+                  const slotKey =
+                    widget.type === 'terminal'
+                      ? widget.id
+                      : `${workspaceKey}:${widget.id}`
                   return (
-                    <div className="slot" style={slotStyle} key={widget.id}>
+                    <div className="slot" style={slotStyle} key={slotKey}>
                       {renderWidget(widget)}
                     </div>
                   )

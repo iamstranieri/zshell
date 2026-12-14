@@ -112,7 +112,7 @@ zshell widget remove timer
 
 ## Workspaces
 
-A workspace is a named layout that can follow the terminal working directory. Switching keeps the terminal session, tabs and scrollback intact.
+A workspace is a full layout that can follow the terminal working directory. It carries its own theme, effects, grid layout, widgets and per-widget options. Switching applies all of it and keeps the terminal session, tabs and scrollback intact.
 
 ```json
 "workspaces": [
@@ -121,20 +121,28 @@ A workspace is a named layout that can follow the terminal working directory. Sw
     "label": "Ops",
     "match": { "cwd": ["~/Sites/infra", "~/Sites/ops"] },
     "theme": "blade",
+    "effects": { "glow": 0.6, "scanlines": true, "boot": true },
+    "layout": { "columns": 12, "rows": 8, "gap": 10, "padding": 14 },
     "widgets": [
       { "id": "term", "type": "terminal", "grid": { "col": 4, "row": 1, "w": 6, "h": 6 } },
-      { "id": "probes", "type": "probes", "grid": { "col": 10, "row": 1, "w": 3, "h": 2 } }
+      {
+        "id": "probes",
+        "type": "probes",
+        "grid": { "col": 10, "row": 1, "w": 3, "h": 2 },
+        "options": { "targets": [], "timeout": 3000 }
+      }
     ]
   }
 ]
 ```
 
 - `match.cwd` is a list of path prefixes. `~` expands to your home directory. The longest match wins.
-- `theme`, `effects`, `layout` and `widgets` override the base config. `terminal` settings stay global.
-- A workspace with `widgets` must include a terminal. Use the same terminal `id` as the base config (`term`) to preserve the live session.
+- A workspace without its own `widgets`, `layout`, `theme` or `effects` is materialized as a full copy of the base config on load, so a workspace never renders as a colors-only overlay. Saving from the settings panel writes the explicit values.
+- A workspace with `widgets` must include a terminal. Use the same terminal `id` as the base config (`term`) to preserve the live session. Non-terminal widgets remount with the workspace so their options apply cleanly.
+- `terminal` settings stay global across workspaces.
 - With no manual choice, the workspace follows the cwd. `Cmd+Shift+P` or `zshell workspace <name>` pins one; `zshell workspace auto` returns to the cwd match.
 - The manual choice is stored in `~/Library/Application Support/ZShell/workspace.json`.
-- `MANAGE` in the workspace switcher opens the settings panel on the Workspaces tab. Create, delete and edit workspaces there: name, label, theme, cwd matches, layout and effect overrides, and per-workspace widgets.
+- `MANAGE` in the workspace switcher opens the settings panel on the Workspaces tab. `ADD WORKSPACE` copies the full base config (theme, effects, layout, widgets and options); `DUPLICATE` clones an existing workspace; `EDIT WIDGETS` opens the widget editor targeted at that workspace; `COPY BASE WIDGETS` resets its widgets and layout from the base config.
 
 ## Incidents
 
@@ -242,6 +250,10 @@ Batch 3, integrations:
 
 `docker`, `weather`, `ticker`, `media`, `calendar`, `mail`, `kubernetes`, `cloud`, `tailscale`, `homeassistant`, `keyboard`, `themeeditor`, `multiwindow`, `soundfx`
 
+Batch 4, SSH vault:
+
+`vault`
+
 Integrations that need a service or credentials render a `NOT CONFIGURED` state with a copyable snippet. Nothing calls out until you configure it.
 
 ### Useful widget options
@@ -294,6 +306,21 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 
 `STATUS`, `PULL`, `PUSH`, `COMMIT` and `GRAPH` run against the card repository through `git -C`. `INIT` appears when the directory is not a repository. The commit form stages all changes before it writes the commit command into the terminal.
 
+`vault` is a Termius-style SSH workspace inside the grid: saved hosts, keychain, snippets and known hosts.
+
+```json
+"options": {
+  "tab": "hosts",
+  "showSidebar": true
+}
+```
+
+- **Hosts** store a label, hostname, user, port, optional key and notes. Double-click a host (or press `CONNECT`) to write `ssh [-p port] [-i key] [-o IdentitiesOnly=yes] user@host` into the active terminal tab. `IMPORT CONFIG` adds the concrete `Host` blocks from `~/.ssh/config`; aliases stay as the destination so `ProxyCommand`, `ProxyJump` and other config rules still apply.
+- **Keys** lists private keys found in `~/.ssh` (referenced in place, read-only) plus keys imported from disk or generated in the vault. Stored keys live in `~/Library/Application Support/ZShell/vault/keys/` with `0600` permissions. `+ NEW KEY` creates ED25519 or RSA pairs, optionally with a passphrase; passphrases are passed to `ssh-keygen` and never stored. `COPY PUB` copies the public key line.
+- **Snippets** save commands. Double-click (or press `RUN`) sends the command to the active terminal; `COPY` puts it on the clipboard.
+- **Known Hosts** groups `~/.ssh/known_hosts` by host with SHA256 fingerprints. `SCAN` runs `ssh-keyscan` for a host or `host:port` and appends the keys. `REMOVE` deletes every key line for that host and keeps a `known_hosts.old` backup.
+- Vault data is stored in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, separate from `config.json`. Private key material never enters the config or the renderer.
+
 `globe` takes coordinates:
 
 ```json
@@ -325,6 +352,7 @@ Window shortcuts: `Cmd+,` opens the config, `Cmd+Shift+,` opens settings, `Cmd+S
 - Outbound HTTP only happens for widgets you configure (weather, probes, calendar, ticker, cloud, Home Assistant) and for the version panel when you open it or press CHECK UPDATES. The check reads the npm registry for `@11metrics/zshell` and sends nothing else.
 - Update commands are written into the active terminal only after you press APPLY UPDATE and confirm. ZShell does not install anything by itself.
 - API tokens are read from environment variables named by `tokenRef`. They are never stored in the config.
+- `vault` stores host, snippet and key metadata in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions and copies imported or generated keys into `vault/keys/` with `0600`. Keys in `~/.ssh` are referenced in place. Removals and scans update `~/.ssh/known_hosts` and keep a `known_hosts.old` backup. Private key material is never sent to the renderer.
 - `exec`, `launcher`, `git`, `docker`, `kubernetes`, and `tailscale` run local CLI commands from your config. Treat the config file as code.
 - The app spawns your login shell. Do not install it into an environment where that is not intended.
 

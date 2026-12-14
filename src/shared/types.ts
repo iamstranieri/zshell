@@ -295,6 +295,116 @@ export type MediaControl = 'playpause' | 'next' | 'previous'
 
 export type Unsubscribe = () => void
 
+export type VaultTab = 'hosts' | 'keys' | 'snippets' | 'known'
+
+export type VaultKeySource = 'ssh-dir' | 'imported' | 'generated'
+
+export type VaultKey = {
+  id: string
+  label: string
+  path: string
+  publicKeyPath?: string
+  publicKey?: string
+  type: string
+  bits: number
+  fingerprint: string
+  comment: string
+  source: VaultKeySource
+  createdAt: number
+  exists?: boolean
+}
+
+export type VaultHost = {
+  id: string
+  label: string
+  host: string
+  user: string
+  port: number
+  keyId: string
+  group: string
+  notes: string
+  createdAt: number
+}
+
+export type VaultSnippet = {
+  id: string
+  label: string
+  command: string
+  description: string
+  createdAt: number
+}
+
+export type VaultData = {
+  version: number
+  hosts: VaultHost[]
+  keys: VaultKey[]
+  snippets: VaultSnippet[]
+}
+
+export type KnownHostEntry = {
+  line: string
+  hosts: string[]
+  hashed: boolean
+  marker: string
+  keyType: string
+  comment: string
+  fingerprint: string
+}
+
+export type VaultPaths = {
+  vault: string
+  keys: string
+  knownHosts: string
+  sshConfig: string
+}
+
+export type VaultPayload = {
+  vault: VaultData
+  keys: VaultKey[]
+  knownHosts: KnownHostEntry[]
+  paths: VaultPaths
+}
+
+export type VaultResult = {
+  ok: boolean
+  payload: VaultPayload
+  error?: string
+  info?: string
+  id?: string
+  canceled?: boolean
+}
+
+export type VaultHostInput = {
+  id?: string
+  label: string
+  host: string
+  user: string
+  port: number
+  keyId?: string
+  group?: string
+  notes?: string
+}
+
+export type VaultSnippetInput = {
+  id?: string
+  label: string
+  command: string
+  description?: string
+}
+
+export type VaultKeyGenerateInput = {
+  label: string
+  type: 'ed25519' | 'rsa'
+  bits?: number
+  comment?: string
+  passphrase?: string
+}
+
+export type VaultScanInput = {
+  host: string
+  port?: number
+}
+
 export type ZShellApi = {
   config: {
     get: () => Promise<ConfigPayload>
@@ -357,5 +467,19 @@ export type ZShellApi = {
     close: () => void
     minimize: () => void
     toggleFullscreen: () => void
+  }
+  vault: {
+    get: () => Promise<VaultPayload>
+    saveHost: (input: VaultHostInput) => Promise<VaultResult>
+    deleteHost: (id: string) => Promise<VaultResult>
+    saveSnippet: (input: VaultSnippetInput) => Promise<VaultResult>
+    deleteSnippet: (id: string) => Promise<VaultResult>
+    importSshConfig: () => Promise<VaultResult>
+    importKey: () => Promise<VaultResult>
+    generateKey: (input: VaultKeyGenerateInput) => Promise<VaultResult>
+    deleteKey: (id: string) => Promise<VaultResult>
+    removeKnownHosts: (lines: string[]) => Promise<VaultResult>
+    scanKnownHost: (input: VaultScanInput) => Promise<VaultResult>
+    onChanged: (callback: (payload: VaultPayload) => void) => Unsubscribe
   }
 }

@@ -40,7 +40,8 @@ const WIDGET_TYPES = [
   'keyboard',
   'themeeditor',
   'multiwindow',
-  'soundfx'
+  'soundfx',
+  'vault'
 ]
 
 function expandHome(value) {

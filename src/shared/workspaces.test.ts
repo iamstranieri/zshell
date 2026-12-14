@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { AppConfig, Workspace } from './types'
-import { applyWorkspace, matchWorkspace, pickWorkspace } from './workspaces'
+import {
+  applyWorkspace,
+  createWorkspace,
+  duplicateWorkspace,
+  matchWorkspace,
+  nextWorkspaceName,
+  pickWorkspace
+} from './workspaces'
 import { parseConfig } from './schema'
 
 function config(): AppConfig {
@@ -89,6 +96,125 @@ describe('workspace overrides', () => {
       ]
     })
     expect(parsed.config?.workspaces[0].widgets?.[0].id).toBe('term')
+  })
+
+  it('materializes a theme-only workspace as a full copy of the base config', () => {
+    const parsed = parseConfig({
+      app: {
+        theme: 'matrix',
+        effects: { glow: 0.4, scanlines: false, boot: false }
+      },
+      layout: { columns: 10, rows: 6, gap: 8, padding: 12 },
+      widgets: [
+        { id: 'term', type: 'terminal', grid: { col: 4, row: 1, w: 6, h: 6 } },
+        {
+          id: 'clock',
+          type: 'clock',
+          grid: { col: 1, row: 1, w: 3, h: 1 },
+          options: { seconds: false, zones: ['Europe/Rome'] }
+        }
+      ],
+      workspaces: [
+        { name: 'blade-ops', label: 'Blade Ops', theme: 'blade' },
+        {
+          name: 'own-widgets',
+          widgets: [
+            { id: 'term', type: 'terminal', grid: { col: 1, row: 2, w: 10, h: 5 } },
+            {
+              id: 'clock',
+              type: 'clock',
+              grid: { col: 1, row: 1, w: 3, h: 1 },
+              options: { seconds: true }
+            }
+          ]
+        }
+      ]
+    })
+    const base = parsed.config!
+    expect(parsed.warnings).toEqual([])
+
+    const blade = base.workspaces[0]
+    expect(blade.theme).toBe('blade')
+    expect(blade.layout).toEqual({ columns: 10, rows: 6, gap: 8, padding: 12 })
+    expect(blade.effects).toEqual({ glow: 0.4, scanlines: false, boot: false })
+    expect(blade.widgets?.map((widget) => widget.id)).toEqual(['term', 'clock'])
+    expect(blade.widgets?.[1].options).toEqual({
+      ...base.widgets[1].options,
+      seconds: false,
+      zones: ['Europe/Rome']
+    })
+    expect(blade.widgets?.[1]).not.toBe(base.widgets[1])
+
+    const activeBlade = applyWorkspace(base, blade)
+    expect(activeBlade.layout.columns).toBe(10)
+    expect(activeBlade.widgets[1].options.seconds).toBe(false)
+    expect(activeBlade.widgets[1].options.zones).toEqual(['Europe/Rome'])
+
+    const own = base.workspaces[1]
+    expect(own.widgets?.length).toBe(2)
+    expect(own.widgets?.[1].options.seconds).toBe(true)
+    expect(base.widgets[1].options.seconds).toBe(false)
+    expect(applyWorkspace(base, own).widgets[1].options.seconds).toBe(true)
+  })
+
+  it('keeps workspace widget options independent from the base config', () => {
+    const parsed = parseConfig({
+      widgets: [
+        { id: 'term', type: 'terminal', grid: { col: 1, row: 1, w: 6, h: 6 } },
+        { id: 'clock', type: 'clock', grid: { col: 7, row: 1, w: 3, h: 1 }, options: { seconds: true } }
+      ],
+      workspaces: [
+        {
+          name: 'no-seconds',
+          widgets: [
+            { id: 'term', type: 'terminal', grid: { col: 1, row: 1, w: 6, h: 6 } },
+            { id: 'clock', type: 'clock', grid: { col: 7, row: 1, w: 3, h: 1 }, options: { seconds: false } }
+          ]
+        }
+      ]
+    })
+    const base = parsed.config!
+    expect(base.widgets[1].options.seconds).toBe(true)
+    expect(base.workspaces[0].widgets?.[1].options.seconds).toBe(false)
+    expect(applyWorkspace(base, base.workspaces[0]).widgets[1].options.seconds).toBe(false)
+  })
+
+  it('builds new and duplicated workspaces as full independent snapshots', () => {
+    const base = config()
+    expect(nextWorkspaceName(base.workspaces)).toBe('workspace-1')
+
+    const created = createWorkspace(base, base.workspaces)
+    expect(created.name).toBe('workspace-1')
+    expect(created.label).toBe('Workspace 1')
+    expect(created.theme).toBe(base.app.theme)
+    expect(created.layout).toEqual(base.layout)
+    expect(created.effects).toEqual(base.app.effects)
+    expect(created.widgets).toEqual(base.widgets)
+    expect(created.widgets?.[1]).not.toBe(base.widgets[1])
+
+    const custom: Workspace = {
+      ...created,
+      name: 'ops',
+      label: 'Ops',
+      theme: 'blade',
+      match: { cwd: ['~/Sites/ops'] },
+      widgets: [
+        { id: 'term', type: 'terminal', grid: { col: 1, row: 1, w: 12, h: 8 }, options: {} },
+        {
+          id: 'clock',
+          type: 'clock',
+          grid: { col: 1, row: 1, w: 4, h: 2 },
+          options: { seconds: false, zones: ['Europe/Rome'] }
+        }
+      ]
+    }
+    const copy = duplicateWorkspace(custom, [...base.workspaces, custom])
+    expect(copy.name).toBe('workspace-1')
+    expect(copy.label).toBe('Ops copy')
+    expect(copy.theme).toBe('blade')
+    expect(copy.match).toBeUndefined()
+    expect(copy.widgets).toEqual(custom.widgets)
+    expect(copy.widgets?.[1]).not.toBe(custom.widgets?.[1])
   })
 
   it('drops a workspace without a terminal but keeps the config alive', () => {

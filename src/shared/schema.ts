@@ -410,7 +410,8 @@ export function parseConfig(raw: unknown): ParseResult {
   }
 
   const warnings: ConfigIssue[] = [...widgetResult.warnings]
-  const baseTerminal = widgetResult.widgets.find((widget) => widget.type === 'terminal')
+  const baseWidgets = widgetResult.widgets
+  const baseTerminal = baseWidgets.find((widget) => widget.type === 'terminal')
   const workspaces: Workspace[] = []
   const workspaceNames = new Set<string>()
 
@@ -431,7 +432,7 @@ export function parseConfig(raw: unknown): ParseResult {
     }
     workspaceNames.add(data.name)
 
-    let widgets: WidgetInstance[] | undefined
+    let widgets: WidgetInstance[]
     if (data.widgets) {
       const parsedWidgets = parseWidgets(
         data.widgets,
@@ -461,15 +462,18 @@ export function parseConfig(raw: unknown): ParseResult {
         terminal.id = baseTerminal.id
       }
       widgets = parsedWidgets.widgets
+    } else {
+      // A workspace without its own widgets starts as a full snapshot of the base layout.
+      widgets = baseWidgets.map((widget) => structuredClone(widget))
     }
 
     workspaces.push({
       name: data.name,
       label: data.label ?? data.name,
       match: data.match,
-      theme: data.theme,
-      effects: data.effects,
-      layout: data.layout,
+      theme: data.theme ?? base.app.theme,
+      effects: { ...base.app.effects, ...(data.effects ?? {}) },
+      layout: data.layout ?? structuredClone(base.layout),
       widgets
     })
   })

@@ -38,4 +38,5 @@ Out of scope:
 - No telemetry.
 - Outbound HTTP is limited to widgets the user configures.
 - API tokens are read from environment variables named by `tokenRef`, not stored in config.
+- SSH vault metadata lives in `vault/vault.json` (`0600`) under the app user data directory. Imported and generated private keys are copied to `vault/keys/` (`0600`); keys in `~/.ssh` are only referenced by path. Private key contents are never sent to the renderer.
 - `exec`, `launcher`, `git`, `docker`, `kubernetes`, and `tailscale` run local CLI commands from config.

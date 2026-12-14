@@ -2,6 +2,25 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [Unreleased]
+
+### Added
+
+- `vault` widget (SSH Vault): sidebar with Hosts, Keys, Snippets and Known Hosts. Double-click a host to send `ssh` to the active terminal, or a snippet to run it.
+- Host editor with label, host, user, port, key, group and notes. `IMPORT CONFIG` imports concrete `Host` blocks from `~/.ssh/config` while keeping aliases as the destination so ProxyCommand and ProxyJump still apply.
+- Keychain that lists private keys from `~/.ssh`, imports a private key from disk, generates ED25519 or RSA key pairs into the vault with `0600` permissions, copies public keys and deletes stored keys. Passphrases are never stored.
+- Known Hosts tab that groups `~/.ssh/known_hosts` by host with SHA256 fingerprints, scans new hosts with `ssh-keyscan`, and removes entries with a `known_hosts.old` backup.
+- Vault data is stored separately in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, and synced across open windows.
+
+### Changed
+
+- Workspaces now carry a full config: theme, effects, layout, widget set and per-widget options. New workspaces snapshot the base config, `DUPLICATE` clones an existing workspace, and the workspace card edits widgets and layout directly.
+
+### Fixed
+
+- Workspaces missing widgets, layout, theme or effects are materialized from the base config on load instead of applying only colors.
+- Switching workspaces remounts non-terminal widgets so per-workspace options apply cleanly while the terminal session stays alive.
+
 ## [0.4.0] - 2026-12-10
 
 ### Added

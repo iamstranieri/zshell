@@ -17,7 +17,13 @@ import type {
   ExecRequest,
   HttpGetRequest,
   MediaControl,
-  PtyCreateOptions
+  PtyCreateOptions,
+  VaultHostInput,
+  VaultKeyGenerateInput,
+  VaultPayload,
+  VaultResult,
+  VaultScanInput,
+  VaultSnippetInput
 } from '../shared/types'
 import {
   getConfigPath,
@@ -56,6 +62,19 @@ import {
   tailFile
 } from './integrations'
 import { runDoctor } from './doctor'
+import {
+  deleteHost,
+  deleteKey,
+  deleteSnippet,
+  generateKey,
+  getVaultPayload,
+  importKey,
+  importSshConfig,
+  removeKnownHosts,
+  saveHost,
+  saveSnippet,
+  scanKnownHost
+} from './vault'
 
 const startedAt = Date.now()
 const doctorMode = process.argv.includes('--doctor')
@@ -98,6 +117,12 @@ app.on('second-instance', () => {
 function broadcastConfig(payload: ReturnType<typeof getConfigPayload>): void {
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) window.webContents.send(CH.configChanged, payload)
+  }
+}
+
+function broadcastVault(payload: VaultPayload): void {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (!window.isDestroyed()) window.webContents.send(CH.vaultChanged, payload)
   }
 }
 
@@ -289,6 +314,52 @@ function registerIpc(): void {
     if (!window) return
     window.setFullScreen(!window.isFullScreen())
   })
+
+  const vaultCall = async (
+    operation: () => Promise<VaultResult>
+  ): Promise<VaultResult> => {
+    try {
+      const result = await operation()
+      if (result.payload) broadcastVault(result.payload)
+      return result
+    } catch (error) {
+      return {
+        ok: false,
+        error: error instanceof Error ? error.message : 'Vault operation failed',
+        payload: await getVaultPayload()
+      }
+    }
+  }
+
+  ipcMain.handle(CH.vaultGet, () => getVaultPayload())
+  ipcMain.handle(CH.vaultSaveHost, (_event, input: VaultHostInput) =>
+    vaultCall(() => saveHost(input))
+  )
+  ipcMain.handle(CH.vaultDeleteHost, (_event, id: string) =>
+    vaultCall(() => deleteHost(String(id ?? '')))
+  )
+  ipcMain.handle(CH.vaultSaveSnippet, (_event, input: VaultSnippetInput) =>
+    vaultCall(() => saveSnippet(input))
+  )
+  ipcMain.handle(CH.vaultDeleteSnippet, (_event, id: string) =>
+    vaultCall(() => deleteSnippet(String(id ?? '')))
+  )
+  ipcMain.handle(CH.vaultImportSshConfig, () => vaultCall(() => importSshConfig()))
+  ipcMain.handle(CH.vaultImportKey, (event) =>
+    vaultCall(() => importKey(BrowserWindow.fromWebContents(event.sender)))
+  )
+  ipcMain.handle(CH.vaultGenerateKey, (_event, input: VaultKeyGenerateInput) =>
+    vaultCall(() => generateKey(input))
+  )
+  ipcMain.handle(CH.vaultDeleteKey, (_event, id: string) =>
+    vaultCall(() => deleteKey(String(id ?? '')))
+  )
+  ipcMain.handle(CH.vaultRemoveKnownHosts, (_event, lines: string[]) =>
+    vaultCall(() => removeKnownHosts(Array.isArray(lines) ? lines : []))
+  )
+  ipcMain.handle(CH.vaultScanKnownHost, (_event, input: VaultScanInput) =>
+    vaultCall(() => scanKnownHost(input))
+  )
 }
 
 function buildMenu(): void {

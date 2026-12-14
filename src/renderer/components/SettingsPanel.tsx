@@ -9,6 +9,7 @@ import type {
 } from '../../shared/types'
 import { parseConfig, validateIncidents } from '../../shared/schema'
 import { stripRuntimeConfig } from '../../shared/config-clean'
+import { createWorkspace, duplicateWorkspace } from '../../shared/workspaces'
 import { cx } from './ui'
 import {
   CsvField,
@@ -99,6 +100,30 @@ export function SettingsPanel({
         currentIndex === index ? { ...workspace, widgets } : workspace
       )
     }))
+  }
+
+  const addWorkspace = (): void => {
+    setDraft((current) => ({
+      ...current,
+      workspaces: [...current.workspaces, createWorkspace(current, current.workspaces)]
+    }))
+  }
+
+  const duplicateWorkspaceAt = (index: number): void => {
+    setDraft((current) => {
+      const source = current.workspaces[index]
+      if (!source) return current
+      const copy = duplicateWorkspace(source, current.workspaces)
+      return {
+        ...current,
+        workspaces: [
+          ...current.workspaces.slice(0, index + 1),
+          copy,
+          ...current.workspaces.slice(index + 1)
+        ]
+      }
+    })
+    setWidgetScope((current) => (current !== null && current > index ? current + 1 : current))
   }
 
   const reset = (): void => {
@@ -539,11 +564,23 @@ export function SettingsPanel({
                   <button
                     type="button"
                     className="mini-button"
-                    onClick={() =>
-                      setWorkspaceWidgets(widgetScope as number, structuredClone(draft.widgets))
-                    }
+                    onClick={() => {
+                      const index = widgetScope as number
+                      setDraft((current) => ({
+                        ...current,
+                        workspaces: current.workspaces.map((entry, currentIndex) =>
+                          currentIndex === index
+                            ? {
+                                ...entry,
+                                widgets: structuredClone(current.widgets),
+                                layout: entry.layout ?? structuredClone(current.layout)
+                              }
+                            : entry
+                        )
+                      }))
+                    }}
                   >
-                    CUSTOMIZE WIDGETS
+                    COPY BASE WIDGETS
                   </button>
                 </div>
               ) : (
@@ -570,8 +607,11 @@ export function SettingsPanel({
               baseWidgets={draft.widgets}
               baseLayout={draft.layout}
               baseEffects={draft.app.effects}
+              baseTheme={draft.app.theme}
               revision={revision}
               onChange={(workspaces) => setDraft((current) => ({ ...current, workspaces }))}
+              onAdd={addWorkspace}
+              onDuplicate={duplicateWorkspaceAt}
               onEditWidgets={(index) => {
                 setWidgetScope(index)
                 setTab('widgets')
