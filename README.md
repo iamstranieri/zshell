@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.7.0.tgz
+npm install -g ./11metrics-zshell-0.8.0.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.7.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.7.0):
+DMG builds are attached to the [v0.8.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.0):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.7.0/ZShell-0.7.0-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.7.0/ZShell-0.7.0-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.0/ZShell-0.8.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.0/ZShell-0.8.0-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -119,7 +119,7 @@ zshell widget remove timer
 
 ## Workspaces
 
-A workspace is a full layout that can follow the terminal working directory. It carries its own theme, effects, grid layout, widgets and per-widget options. Switching applies all of it and keeps the terminal session, tabs and scrollback intact.
+A workspace is a dashboard layout that can follow the terminal working directory. It carries its own theme, effects, widgets and per-widget options on the standard 4-column grid. Switching applies all of it and keeps the terminal session, tabs and scrollback intact.
 
 ```json
 "workspaces": [
@@ -129,7 +129,6 @@ A workspace is a full layout that can follow the terminal working directory. It 
     "match": { "cwd": ["~/Sites/infra", "~/Sites/ops"] },
     "theme": "blade",
     "effects": { "glow": 0.6, "scanlines": true, "boot": true },
-    "layout": { "columns": 12, "rows": 8, "gap": 10, "padding": 14 },
     "widgets": [
       { "id": "term", "type": "terminal", "grid": { "col": 4, "row": 1, "w": 6, "h": 6 } },
       {
@@ -144,12 +143,12 @@ A workspace is a full layout that can follow the terminal working directory. It 
 ```
 
 - `match.cwd` is a list of path prefixes. `~` expands to your home directory. The longest match wins.
-- A workspace without its own `widgets`, `layout`, `theme` or `effects` is materialized as a full copy of the base config on load, so a workspace never renders as a colors-only overlay. Saving from the settings panel writes the explicit values.
+- A workspace without its own `widgets`, `theme` or `effects` is materialized as a full copy of the base config on load, so a workspace never renders as a colors-only overlay. Saving from the settings panel writes the explicit values. The grid layout stays standard across workspaces.
 - A workspace with `widgets` must include a terminal. Use the same terminal `id` as the base config (`term`) to preserve the live session. Non-terminal widgets remount with the workspace so their options apply cleanly.
 - `terminal` settings stay global across workspaces.
 - With no manual choice, the workspace follows the cwd. `Cmd+Shift+P` or `zshell workspace <name>` pins one; `zshell workspace auto` returns to the cwd match.
 - The manual choice is stored in `~/Library/Application Support/ZShell/workspace.json`.
-- `MANAGE` in the workspace switcher opens the settings panel on the Workspaces tab. `ADD WORKSPACE` copies the full base config (theme, effects, layout, widgets and options); `DUPLICATE` clones an existing workspace; `EDIT WIDGETS` opens the widget editor targeted at that workspace; `COPY BASE WIDGETS` resets its widgets and layout from the base config.
+- `MANAGE` in the workspace switcher opens the settings panel on the Workspaces tab. `ADD WORKSPACE` copies the full base config (theme, effects, widgets and options); `DUPLICATE` clones an existing workspace; `EDIT WIDGETS` opens the widget builder targeted at that workspace; `COPY BASE WIDGETS` resets its widgets from the base config. Workspace layout values are fixed to the standard grid.
 
 ## Incidents
 
@@ -226,14 +225,14 @@ The config is JSON. `preset` supplies a base, and any section you include overri
 }
 ```
 
-- Grid coordinates are 1-based. `w` and `h` are grid units.
+- Grid coordinates are 1-based. The settings builder treats the screen as 4 fixed columns by 8 rows: width presets span 1 to 4 quarters and heights span 1 to 8 rows. Config `grid` values are stored in 12 base column units so existing dashboards stay valid.
 - The terminal is a widget. Place it anywhere.
 - Every widget has documented defaults, so `options` can be omitted.
 - Options are validated per widget. A typo shows a warning bar and an error card for that widget, and the rest keeps running.
 - A broken JSON file or an overlap keeps the last valid config active and shows a fault overlay with the exact path.
 - The file is watched. Save and the UI updates without restarting the terminal.
 
-The settings panel (topbar `SETTINGS` or `Cmd+Shift+,`) edits the same file through the schema. Tabs cover app, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates the whole config and rewrites the active file atomically. Saving writes the effective values, so anything inherited from a preset becomes explicit. In the widgets tab, `AUTOPLACE` moves a widget to the first free grid area using its preferred size, and `ADD WIDGET` sizes new widgets from the same per-type defaults.
+The settings panel (topbar `SETTINGS` or `Cmd+Shift+,`) edits the same file through the schema. Tabs cover app, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates the whole config and rewrites the active file atomically. Saving writes the effective values, so anything inherited from a preset becomes explicit. In the Widgets tab, a fixed left palette lists every widget with its title and description and a filter box. Click a widget to add it at the first free standard position. Each widget has a standard SIZE preset for its type (for example Small, Medium, Large, plus Medium, Large, Wide and Full for the terminal), a COLUMN choice (Left, Center, Right) and a ROW choice (Top, Middle, Bottom). Choices that overlap another widget or do not fit the size are disabled, and the palette disables types with no free standard position. `AUTOPLACE` moves a widget to the first free standard spot. Layout columns and rows are fixed at 4 by 8, and workspaces use the same standard layout; only gap and padding remain editable in the Layout tab.
 
 The full example is `config.example.json`. Widget contracts and defaults live in `src/shared/widget-defs.ts`.
 
@@ -243,7 +242,7 @@ Presets: `tron` (default), `blade`, `minimal`, `ops`.
 
 Themes: `tron`, `classic`, `blade`, `matrix`, `nord`, `ghost`. A theme is a JSON file with UI colors, the 16-color terminal palette, and effect values. The `classic` theme sets `"variant": "classic"`, which switches the chrome to the clean interface: system typography, rounded panels and no scanlines or glow. Add your own to `~/Library/Application Support/ZShell/themes/`.
 
-UI labels use a 12px minimum at `fontScale: 1`, body text is 13px to 15px, and Settings inputs are 14px. `app.fontScale` scales all text from 0.75 to 1.5. Faint label colors are tuned per theme for at least 4.5:1 contrast. Windows shorter than 850px use a compact vertical layout so single-row widgets such as the clock stay readable.
+UI labels use a 12px minimum at `fontScale: 1`, body text is 13px to 15px, and Settings inputs are 14px. `app.fontScale` scales all text from 0.75 to 1.5. Faint label colors are tuned per theme for at least 4.5:1 contrast. Windows shorter than 850px use a compact vertical layout so single-row widgets such as the clock stay readable. The widget builder snaps to a fixed 4-column by 8-row grid; the terminal has Medium (half width, mid height), Large (half width, full height), Wide (three quarters, full height) and Full (full screen) presets.
 
 ## Widgets
 

@@ -6,6 +6,7 @@ import type {
   WidgetInstance,
   Workspace
 } from '../../../shared/types'
+import { GRID_ROWS, MACRO_COLUMNS } from '../../../shared/widget-layout'
 import { LinesArea, NumberInput, Select, SettingsField, TextInput, Toggle } from './controls'
 
 function widgetSummary(widgets: WidgetInstance[]): string {
@@ -46,7 +47,6 @@ function WorkspaceCard({
   onEditWidgets: () => void
 }): ReactElement {
   const patch = (value: Partial<Workspace>): void => onChange({ ...workspace, ...value })
-  const layout = workspace.layout ?? baseLayout
   const effects = workspace.effects ?? baseEffects
   const theme = workspace.theme ?? baseTheme
   const custom = Array.isArray(workspace.widgets)
@@ -146,57 +146,16 @@ function WorkspaceCard({
       </div>
       <div className="settings-hint">
         {custom && widgets.length > 0
-          ? `${widgetSummary(widgets)}. Grid positions and widget options belong to this workspace.`
+          ? `${widgetSummary(widgets)}. Standard placement and widget options belong to this workspace.`
           : 'Copy the base widgets to give this workspace its own widgets, positions and options.'}
       </div>
 
       <div className="settings-card-row">
         <span className="settings-label">LAYOUT</span>
         <span className="settings-hint">
-          {layout.columns}x{layout.rows} / GAP {layout.gap} / PAD {layout.padding}
+          STANDARD {MACRO_COLUMNS} COLUMNS x {GRID_ROWS} ROWS / GAP {baseLayout.gap} / PAD{' '}
+          {baseLayout.padding}
         </span>
-        <span className="settings-spacer" />
-        <button
-          type="button"
-          className="mini-button"
-          onClick={() => patch({ layout: structuredClone(baseLayout) })}
-        >
-          COPY BASE LAYOUT
-        </button>
-      </div>
-      <div className="settings-grid settings-grid-4">
-        <SettingsField label="COLUMNS">
-          <NumberInput
-            value={layout.columns}
-            min={1}
-            max={48}
-            onChange={(value) => patch({ layout: { ...layout, columns: value } })}
-          />
-        </SettingsField>
-        <SettingsField label="ROWS">
-          <NumberInput
-            value={layout.rows}
-            min={1}
-            max={48}
-            onChange={(value) => patch({ layout: { ...layout, rows: value } })}
-          />
-        </SettingsField>
-        <SettingsField label="GAP">
-          <NumberInput
-            value={layout.gap}
-            min={0}
-            max={48}
-            onChange={(value) => patch({ layout: { ...layout, gap: value } })}
-          />
-        </SettingsField>
-        <SettingsField label="PADDING">
-          <NumberInput
-            value={layout.padding}
-            min={0}
-            max={48}
-            onChange={(value) => patch({ layout: { ...layout, padding: value } })}
-          />
-        </SettingsField>
       </div>
 
       <div className="settings-card-row">
@@ -233,9 +192,9 @@ function WorkspaceCard({
       </div>
 
       <div className="settings-hint">
-        Workspace index {index + 1}. A workspace keeps its own theme, effects, layout,
-        widgets and widget options. Custom widgets need a terminal. Base widgets:{' '}
-        {baseWidgets.length}.
+        Workspace index {index + 1}. A workspace keeps its own theme, effects, widgets and
+        widget options; the grid layout stays standard. Custom widgets need a terminal. Base
+        widgets: {baseWidgets.length}.
       </div>
     </div>
   )
@@ -313,8 +272,7 @@ export function WorkspacesSection({
         ))}
         {workspaces.length === 0 ? (
           <div className="settings-empty">
-            NO WORKSPACES. ADD ONE TO SAVE ITS OWN THEME, EFFECTS, LAYOUT, WIDGETS AND WIDGET
-            OPTIONS.
+            NO WORKSPACES. ADD ONE TO SAVE ITS OWN THEME, EFFECTS, WIDGETS AND WIDGET OPTIONS.
           </div>
         ) : null}
       </div>

@@ -201,7 +201,6 @@ export function SettingsPanel({
   }, [save])
 
   const workspace = widgetScope !== null ? draft.workspaces[widgetScope] : null
-  const editorLayout = workspace?.layout ?? draft.layout
   const editorWidgets = workspace ? workspace.widgets ?? [] : draft.widgets
   const onWidgetsValidity = useCallback((valid: boolean) => setWidgetsValid(valid), [])
   const incidentIssues = (value: unknown): string | null => {
@@ -395,32 +394,9 @@ export function SettingsPanel({
 
           {tab === 'layout' ? (
             <div className="settings-section">
-              <div className="settings-grid settings-grid-4">
-                <SettingsField label="COLUMNS">
-                  <NumberInput
-                    value={draft.layout.columns}
-                    min={1}
-                    max={48}
-                    onChange={(value) =>
-                      setDraft((current) => ({
-                        ...current,
-                        layout: { ...current.layout, columns: value }
-                      }))
-                    }
-                  />
-                </SettingsField>
-                <SettingsField label="ROWS">
-                  <NumberInput
-                    value={draft.layout.rows}
-                    min={1}
-                    max={48}
-                    onChange={(value) =>
-                      setDraft((current) => ({
-                        ...current,
-                        layout: { ...current.layout, rows: value }
-                      }))
-                    }
-                  />
+              <div className="settings-grid settings-grid-three">
+                <SettingsField label="GRID" hint="Fixed 4-column standard">
+                  <span className="settings-static">4 columns x 8 rows</span>
                 </SettingsField>
                 <SettingsField label="GAP">
                   <NumberInput
@@ -450,8 +426,8 @@ export function SettingsPanel({
                 </SettingsField>
               </div>
               <div className="settings-hint">
-                The grid is {draft.layout.columns} columns by {draft.layout.rows} rows. Widget
-                positions use 1-based cells.
+                Widgets snap to four fixed columns and eight rows. Choose size, column
+                (left, center, right) and row (top, middle, bottom) in the Widgets tab.
               </div>
             </div>
           ) : null}
@@ -609,7 +585,6 @@ export function SettingsPanel({
                 <WidgetsSection
                   key={`${widgetScope ?? 'base'}-${revision}`}
                   widgets={editorWidgets}
-                  layout={editorLayout}
                   revision={revision}
                   onChange={(widgets) => {
                     if (workspace) setWorkspaceWidgets(widgetScope as number, widgets)

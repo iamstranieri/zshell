@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { AppConfig, AppInfo, Theme } from '../../shared/types'
+import { GRID_ROWS, MACRO_COLUMNS } from '../../shared/widget-layout'
 
 export function BootScreen({
   info,
@@ -26,7 +27,7 @@ export function BootScreen({
       `NODE       ${info.node}`,
       `SHELL      ${config.terminal.shell}`,
       `THEME      ${theme.label.toUpperCase()}`,
-      `GRID       ${config.layout.columns} x ${config.layout.rows} / ${config.widgets.length} WIDGETS`,
+      `GRID       ${MACRO_COLUMNS} x ${GRID_ROWS} / ${config.widgets.length} WIDGETS`,
       `CONFIG     ${configPath}`
     ]
 

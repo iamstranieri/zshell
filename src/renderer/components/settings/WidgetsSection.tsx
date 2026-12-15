@@ -1,8 +1,29 @@
 import { useEffect, useState, type ReactElement } from 'react'
-import type { LayoutSettings, WidgetInstance } from '../../../shared/types'
+import type { WidgetInstance } from '../../../shared/types'
 import { WIDGETS, WIDGET_LIST } from '../../../shared/widget-defs'
-import { autoPlaceWidget, placeWidget } from '../../../shared/grid'
-import { NumberInput, Select, SettingsField, TextInput } from './controls'
+import {
+  COL_ALIGNMENTS,
+  COL_ALIGN_LABELS,
+  GRID_COLUMNS,
+  GRID_ROWS,
+  MACRO_COLUMNS,
+  ROW_ALIGNMENTS,
+  ROW_ALIGN_LABELS,
+  addStandardWidget,
+  alignedRect,
+  autoPlaceStandardWidget,
+  canAddWidget,
+  findPlacementForPreset,
+  matchAlignment,
+  matchSizePreset,
+  placementOptions,
+  rectCollides,
+  sizePresetsFor,
+  type AlignCol,
+  type AlignRow,
+  type WidgetSizePreset
+} from '../../../shared/widget-layout'
+import { Select, SettingsField, TextInput } from './controls'
 
 function optionsError(type: string, parsed: unknown): string | null {
   const definition = WIDGETS[type]
@@ -19,19 +40,21 @@ function optionsError(type: string, parsed: unknown): string | null {
 
 function WidgetCard({
   widget,
+  widgets,
   index,
   onChange,
   onRemove,
-  placeIssue,
   onAutoPlace,
+  placeIssue,
   onError
 }: {
   widget: WidgetInstance
+  widgets: WidgetInstance[]
   index: number
   onChange: (widget: WidgetInstance) => void
   onRemove: () => void
-  placeIssue: string
   onAutoPlace: () => void
+  placeIssue: string
   onError: (index: number, message: string | null) => void
 }): ReactElement {
   const definition = WIDGETS[widget.type]
@@ -39,6 +62,15 @@ function WidgetCard({
     JSON.stringify(widget.options ?? {}, null, 2)
   )
   const [error, setError] = useState('')
+
+  const presets = sizePresetsFor(widget.type)
+  const currentPreset = matchSizePreset(widget.type, widget.grid)
+  const alignment = currentPreset
+    ? matchAlignment(currentPreset, widget.grid)
+    : { col: null, row: null }
+  const currentOptions = currentPreset
+    ? placementOptions(currentPreset, widgets, index)
+    : null
 
   const changeOptions = (text: string): void => {
     setOptionsText(text)
@@ -54,16 +86,74 @@ function WidgetCard({
     }
   }
 
-  const patchGrid = (key: 'col' | 'row' | 'w' | 'h', value: number): void => {
-    onChange({ ...widget, grid: { ...widget.grid, [key]: value } })
+  const changeSize = (value: string): void => {
+    if (value === 'custom') return
+    const preset = presets.find((entry) => entry.id === value)
+    if (!preset) return
+    const placement = findPlacementForPreset(preset, widgets, index, {
+      col: alignment.col,
+      row: alignment.row
+    })
+    if (!placement) return
+    onChange({ ...widget, grid: placement.grid })
+  }
+
+  const changeColumn = (value: string): void => {
+    if (!currentPreset || value === 'custom') return
+    const col = value as AlignCol
+    const rows: AlignRow[] = [
+      ...(alignment.row ? [alignment.row] : []),
+      ...ROW_ALIGNMENTS.filter((entry) => entry !== alignment.row)
+    ]
+    for (const row of rows) {
+      const grid = alignedRect(currentPreset, col, row)
+      if (grid && !rectCollides(grid, widgets, index)) {
+        onChange({ ...widget, grid })
+        return
+      }
+    }
+  }
+
+  const changeRow = (value: string): void => {
+    if (!currentPreset || value === 'custom') return
+    const row = value as AlignRow
+    const cols: AlignCol[] = [
+      ...(alignment.col ? [alignment.col] : []),
+      ...COL_ALIGNMENTS.filter((entry) => entry !== alignment.col)
+    ]
+    for (const col of cols) {
+      const grid = alignedRect(currentPreset, col, row)
+      if (grid && !rectCollides(grid, widgets, index)) {
+        onChange({ ...widget, grid })
+        return
+      }
+    }
+  }
+
+  const sizeAvailable = (preset: WidgetSizePreset): boolean =>
+    preset.id === currentPreset?.id ||
+    placementOptions(preset, widgets, index).any
+
+  const colValue = alignment.col ?? 'custom'
+  const rowValue = alignment.row ?? 'custom'
+
+  let summary = ''
+  if (!currentPreset) {
+    summary = `Custom size from the config (${widget.grid.w}/${GRID_COLUMNS} units wide, ${widget.grid.h} of ${GRID_ROWS} rows). Choose a size below to snap it to the 4-column grid.`
+  } else if (!alignment.col || !alignment.row) {
+    const colText = alignment.col ? COL_ALIGN_LABELS[alignment.col] : 'custom column'
+    const rowText = alignment.row ? ROW_ALIGN_LABELS[alignment.row] : 'custom row'
+    summary = `${currentPreset.label} size, ${colText}, ${rowText}. Choose a column or row to snap it to the standard grid.`
+  } else {
+    summary = `${currentPreset.label} size: ${COL_ALIGN_LABELS[alignment.col]}, ${ROW_ALIGN_LABELS[alignment.row]} (${currentPreset.w} of ${MACRO_COLUMNS} columns, ${currentPreset.h} of ${GRID_ROWS} rows).`
   }
 
   return (
-    <div className="settings-card">
+    <div className="settings-card" data-widget-card={widget.id}>
       <div className="settings-card-head">
         <div className="settings-card-title">
-          <span className="settings-type">{widget.type.toUpperCase()}</span>
-          <span className="settings-note">{definition?.title ?? widget.type}</span>
+          <span className="settings-widget-name">{definition?.title ?? widget.type}</span>
+          <span className="settings-note mono">{widget.type}</span>
         </div>
         <button type="button" className="mini-button" onClick={onRemove}>
           REMOVE
@@ -83,31 +173,74 @@ function WidgetCard({
         </SettingsField>
       </div>
 
-      <div className="settings-grid settings-grid-4">
-        <SettingsField label="COL">
-          <NumberInput value={widget.grid.col} min={1} onChange={(value) => patchGrid('col', value)} />
+      <div className="settings-grid settings-grid-three">
+        <SettingsField label="SIZE">
+          <Select value={currentPreset?.id ?? 'custom'} onChange={changeSize}>
+            {!currentPreset ? (
+              <option value="custom" disabled>
+                Custom (current)
+              </option>
+            ) : null}
+            {presets.map((preset) => (
+              <option key={preset.id} value={preset.id} disabled={!sizeAvailable(preset)}>
+                {preset.label}
+              </option>
+            ))}
+          </Select>
+        </SettingsField>
+        <SettingsField label="COLUMN">
+          <Select value={colValue} onChange={changeColumn}>
+            {!alignment.col ? (
+              <option value="custom" disabled>
+                Custom
+              </option>
+            ) : null}
+            {COL_ALIGNMENTS.map((col) => (
+              <option
+                key={col}
+                value={col}
+                disabled={
+                  !currentPreset ||
+                  (col !== alignment.col && !currentOptions?.col[col])
+                }
+              >
+                {COL_ALIGN_LABELS[col]}
+              </option>
+            ))}
+          </Select>
         </SettingsField>
         <SettingsField label="ROW">
-          <NumberInput value={widget.grid.row} min={1} onChange={(value) => patchGrid('row', value)} />
-        </SettingsField>
-        <SettingsField label="W">
-          <NumberInput value={widget.grid.w} min={1} onChange={(value) => patchGrid('w', value)} />
-        </SettingsField>
-        <SettingsField label="H">
-          <NumberInput value={widget.grid.h} min={1} onChange={(value) => patchGrid('h', value)} />
+          <Select value={rowValue} onChange={changeRow}>
+            {!alignment.row ? (
+              <option value="custom" disabled>
+                Custom
+              </option>
+            ) : null}
+            {ROW_ALIGNMENTS.map((row) => (
+              <option
+                key={row}
+                value={row}
+                disabled={
+                  !currentPreset ||
+                  (row !== alignment.row && !currentOptions?.row[row])
+                }
+              >
+                {ROW_ALIGN_LABELS[row]}
+              </option>
+            ))}
+          </Select>
         </SettingsField>
       </div>
+
       <div className="settings-card-row">
         <span className="settings-hint" aria-live="polite">
-          {placeIssue
-            ? placeIssue
-            : `Placed at ${widget.grid.col},${widget.grid.row} at ${widget.grid.w}x${widget.grid.h}.`}
+          {placeIssue ? placeIssue : summary}
         </span>
         <span className="settings-spacer" />
         <button
           type="button"
           className="mini-button"
-          title="Find the first free space and a fitting size for this widget"
+          title="Move to the first free standard position"
           onClick={onAutoPlace}
         >
           AUTOPLACE
@@ -136,18 +269,16 @@ function WidgetCard({
 
 export function WidgetsSection({
   widgets,
-  layout,
   revision,
   onChange,
   onValidityChange
 }: {
   widgets: WidgetInstance[]
-  layout: LayoutSettings
   revision: number
   onChange: (widgets: WidgetInstance[]) => void
   onValidityChange: (valid: boolean) => void
 }): ReactElement {
-  const [type, setType] = useState('clock')
+  const [query, setQuery] = useState('')
   const [errors, setErrors] = useState<Record<number, string>>({})
   const [placeIssues, setPlaceIssues] = useState<Record<string, string>>({})
   const [addIssue, setAddIssue] = useState('')
@@ -156,7 +287,7 @@ export function WidgetsSection({
     onValidityChange(Object.keys(errors).length === 0)
   }, [errors, onValidityChange])
 
-  const setError = (index: number, message: string | null): void => {
+  const setOptionsError = (index: number, message: string | null): void => {
     setErrors((previous) => {
       const next = { ...previous }
       if (message) next[index] = message
@@ -171,11 +302,10 @@ export function WidgetsSection({
   }
 
   const autoPlace = (index: number): void => {
-    const widget = widgets[index]
-    if (!widget) return
-    const result = autoPlaceWidget(widgets, index, layout.columns, layout.rows)
+    const result = autoPlaceStandardWidget(widgets, index)
     if (result.issue) {
-      setPlaceIssues({ [widget.id]: result.issue })
+      const widget = widgets[index]
+      setPlaceIssues(widget ? { [widget.id]: result.issue } : {})
       return
     }
     setPlaceIssues({})
@@ -198,8 +328,8 @@ export function WidgetsSection({
     onChange(widgets.filter((_entry, current) => current !== index))
   }
 
-  const add = (): void => {
-    const result = placeWidget(widgets, type, layout.columns, layout.rows)
+  const add = (type: string): void => {
+    const result = addStandardWidget(widgets, type)
     if (result.issue) {
       setAddIssue(result.issue)
       return
@@ -207,43 +337,101 @@ export function WidgetsSection({
     setAddIssue('')
     setPlaceIssues({})
     onChange(result.widgets)
+    window.requestAnimationFrame(() => {
+      const cards = document.querySelectorAll('[data-widget-card]')
+      const last = cards[cards.length - 1]
+      if (last instanceof HTMLElement) last.scrollIntoView({ block: 'nearest' })
+    })
   }
 
-  return (
-    <div className="settings-section">
-      <div className="settings-add">
-        <Select value={type} onChange={setType}>
-          {WIDGET_LIST.map((entry) => (
-            <option value={entry.type} key={entry.type}>
-              {entry.title}
-            </option>
-          ))}
-        </Select>
-        <button type="button" className="mini-button" onClick={add}>
-          ADD WIDGET
-        </button>
-        <span className="settings-note">
-          {widgets.length} WIDGET{widgets.length === 1 ? '' : 'S'} / {layout.columns}x{layout.rows}
-        </span>
-      </div>
-      {addIssue ? <div className="settings-error">{addIssue}</div> : null}
+  const availability = new Map<string, boolean>()
+  for (const entry of WIDGET_LIST) {
+    availability.set(entry.type, canAddWidget(widgets, entry.type))
+  }
+  const needle = query.trim().toLowerCase()
+  const filtered = WIDGET_LIST.filter((entry) => {
+    if (!needle) return true
+    return `${entry.title} ${entry.type} ${entry.description}`.toLowerCase().includes(needle)
+  })
 
-      <div className="settings-list">
-        {widgets.map((widget, index) => (
-          <WidgetCard
-            key={`${index}-${revision}`}
-            widget={widget}
-            index={index}
-            onChange={(next) => update(index, next)}
-            onRemove={() => remove(index)}
-            placeIssue={placeIssues[widget.id] ?? ''}
-            onAutoPlace={() => autoPlace(index)}
-            onError={setError}
-          />
-        ))}
-        {widgets.length === 0 ? (
-          <div className="settings-empty">NO WIDGETS. ADD ONE ABOVE.</div>
+  return (
+    <div className="settings-widgets-layout">
+      <aside className="settings-widget-palette" aria-label="Widget library">
+        <div className="settings-palette-head">
+          <span className="settings-label">ADD WIDGET</span>
+          <span className="settings-note">{WIDGET_LIST.length} TYPES</span>
+        </div>
+        <p className="settings-hint">
+          Click a widget to place it on the standard 4-column dashboard grid.
+        </p>
+        <input
+          className="settings-input settings-palette-filter"
+          value={query}
+          placeholder="Filter widgets"
+          aria-label="Filter widgets"
+          spellCheck={false}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <div className="settings-palette-list">
+          {filtered.map((entry) => {
+            const available = availability.get(entry.type) !== false
+            return (
+              <button
+                key={entry.type}
+                type="button"
+                className="settings-palette-item"
+                disabled={!available}
+                title={
+                  available
+                    ? `Add ${entry.title}`
+                    : `No free standard position for ${entry.title}`
+                }
+                onClick={() => add(entry.type)}
+              >
+                <span className="settings-palette-title">{entry.title}</span>
+                <span className="settings-palette-desc">{entry.description}</span>
+              </button>
+            )
+          })}
+          {filtered.length === 0 ? (
+            <div className="settings-empty">NO WIDGETS MATCH THIS FILTER.</div>
+          ) : null}
+        </div>
+      </aside>
+
+      <div className="settings-widgets-main">
+        <div className="settings-card-row">
+          <span className="settings-label">DASHBOARD</span>
+          <span className="settings-hint">
+            {widgets.length} WIDGET{widgets.length === 1 ? '' : 'S'} on the fixed{' '}
+            {MACRO_COLUMNS}-column grid. Disabled choices overlap another widget or do not fit.
+          </span>
+        </div>
+        {addIssue ? (
+          <div className="settings-error" role="alert">
+            {addIssue}
+          </div>
         ) : null}
+        <div className="settings-list">
+          {widgets.map((widget, index) => (
+            <WidgetCard
+              key={`${index}-${revision}`}
+              widget={widget}
+              widgets={widgets}
+              index={index}
+              onChange={(next) => update(index, next)}
+              onRemove={() => remove(index)}
+              placeIssue={placeIssues[widget.id] ?? ''}
+              onAutoPlace={() => autoPlace(index)}
+              onError={setOptionsError}
+            />
+          ))}
+          {widgets.length === 0 ? (
+            <div className="settings-empty">
+              NO WIDGETS. ADD ONE FROM THE LIST ON THE LEFT.
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   )

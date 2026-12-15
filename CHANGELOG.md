@@ -2,6 +2,17 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.8.0] - 2026-12-15
+
+### Changed
+
+- Redesigned the Widgets settings tab into a visual dashboard builder. The widget dropdown is replaced by a fixed left library showing every widget with its title and description, plus a filter box. Clicking a widget adds it at the first free standard position on the grid.
+- Replaced COL, ROW, W and H number inputs with standard SIZE, COLUMN and ROW dropdowns. Sizes are fixed per widget type (Small/Medium/Large presets, plus Medium/Large/Wide/Full for the terminal, which stays at half screen width or wider and mid or full height).
+- Widget placement now snaps to a fixed 4-column by 8-row screen grid. Column choices are Left, Center and Right; row choices are Top, Middle and Bottom. Choices that overlap another widget or cannot fit the selected size are disabled, and widgets with no free standard position are disabled in the library.
+- AUTOPLACE now moves a widget to the first free standard anchor position. Existing custom grid coordinates from older configs stay valid and can be snapped to the standard grid by picking a size or placement.
+- Layout columns and rows are fixed at 4 by 8 in the Layout tab; gap and padding stay editable. Workspace cards no longer expose layout columns, rows, gap or padding and keep the standard grid.
+- The Start grid line now reports the standard 4 by 8 layout.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
