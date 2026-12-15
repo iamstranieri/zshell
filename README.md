@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.6.1.tgz
+npm install -g ./11metrics-zshell-0.6.2.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.6.1 release](https://github.com/iamstranieri/zshell/releases/tag/v0.6.1):
+DMG builds are attached to the [v0.6.2 release](https://github.com/iamstranieri/zshell/releases/tag/v0.6.2):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.6.1/ZShell-0.6.1-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.6.1/ZShell-0.6.1-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.6.2/ZShell-0.6.2-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.6.2/ZShell-0.6.2-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -323,10 +323,10 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 ```
 
 - **Hosts** store a label, hostname, user, port, optional key and notes. Double-click a host (or press `CONNECT`) to write `ssh [-p port] [-i key] [-o IdentitiesOnly=yes] user@host` into the active terminal tab. `IMPORT CONFIG` adds the concrete `Host` blocks from `~/.ssh/config`; aliases stay as the destination so `ProxyCommand`, `ProxyJump` and other config rules still apply.
-- **Keys** lists private keys found in `~/.ssh` (referenced in place, read-only) plus keys imported from disk or generated in the vault. Stored keys live in `~/Library/Application Support/ZShell/vault/keys/` with `0600` permissions. `+ NEW KEY` creates ED25519 or RSA pairs, optionally with a passphrase; passphrases are passed to `ssh-keygen` and never stored. `COPY PUB` copies the public key line.
+- **Keys** lists private keys found in `~/.ssh` (referenced in place, read-only) plus keys added or generated in the vault. Stored keys live in `~/Library/Application Support/ZShell/vault/keys/` with `0600` permissions. `+ ADD KEY` opens a form to paste an existing private key (and optional public key) or choose a key file from disk. `+ NEW KEY` creates ED25519 or RSA pairs, optionally with a passphrase; passphrases are passed to `ssh-keygen` and never stored. `COPY PUB` copies the public key line.
 - **Snippets** save commands. Double-click (or press `RUN`) sends the command to the active terminal; `COPY` puts it on the clipboard.
 - **Known Hosts** groups `~/.ssh/known_hosts` by host with SHA256 fingerprints. `SCAN` runs `ssh-keyscan` for a host or `host:port` and appends the keys. `REMOVE` deletes every key line for that host and keeps a `known_hosts.old` backup.
-- Vault data is stored in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, separate from `config.json`. Private key material never enters the config or the renderer.
+- Vault data is stored in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, separate from `config.json`. Private key contents are never stored in the config or returned in vault payloads; a pasted key travels once from the form to the main process and is written with `0600` permissions.
 
 `globe` takes coordinates:
 

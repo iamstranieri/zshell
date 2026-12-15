@@ -409,6 +409,12 @@ export type VaultKeyGenerateInput = {
   passphrase?: string
 }
 
+export type VaultKeyTextInput = {
+  label: string
+  privateKey: string
+  publicKey?: string
+}
+
 export type VaultScanInput = {
   host: string
   port?: number
@@ -488,6 +494,7 @@ export type ZShellApi = {
     deleteSnippet: (id: string) => Promise<VaultResult>
     importSshConfig: () => Promise<VaultResult>
     importKey: () => Promise<VaultResult>
+    importKeyText: (input: VaultKeyTextInput) => Promise<VaultResult>
     generateKey: (input: VaultKeyGenerateInput) => Promise<VaultResult>
     deleteKey: (id: string) => Promise<VaultResult>
     removeKnownHosts: (lines: string[]) => Promise<VaultResult>

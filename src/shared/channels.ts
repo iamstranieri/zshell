@@ -46,6 +46,7 @@ export const CH = {
   vaultDeleteSnippet: 'vault:delete-snippet',
   vaultImportSshConfig: 'vault:import-ssh-config',
   vaultImportKey: 'vault:import-key',
+  vaultImportKeyText: 'vault:import-key-text',
   vaultGenerateKey: 'vault:generate-key',
   vaultDeleteKey: 'vault:delete-key',
   vaultRemoveKnownHosts: 'vault:remove-known-hosts',

@@ -20,6 +20,8 @@ export type ParsedKnownHost = {
 
 const SAFE_TARGET = /^[A-Za-z0-9._@%:+,/[\]=-]+$/
 const PRIVATE_KEY_HEADER = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/
+const PUBLIC_KEY_LINE =
+  /^(ssh-(ed25519|rsa|dss)|ecdsa-sha2-nistp(256|384|521)|sk-(ssh-ed25519|ecdsa-sha2-nistp256)@openssh\.com)\s+[A-Za-z0-9+/]+=*(?:\s+.*)?$/
 
 export function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`
@@ -47,6 +49,16 @@ export function validUser(value: string): boolean {
 
 export function isPrivateKeyText(text: string): boolean {
   return PRIVATE_KEY_HEADER.test(String(text ?? '').slice(0, 4096))
+}
+
+export function isPublicKeyText(text: string): boolean {
+  const firstLine =
+    String(text ?? '')
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .find(Boolean) ?? ''
+  return firstLine.length <= 16384 && PUBLIC_KEY_LINE.test(firstLine)
 }
 
 export function buildSshCommand(host: VaultHost, key?: VaultKey | null): string {

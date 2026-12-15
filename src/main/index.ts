@@ -20,6 +20,7 @@ import type {
   PtyCreateOptions,
   VaultHostInput,
   VaultKeyGenerateInput,
+  VaultKeyTextInput,
   VaultPayload,
   VaultResult,
   VaultScanInput,
@@ -70,6 +71,7 @@ import {
   generateKey,
   getVaultPayload,
   importKey,
+  importKeyText,
   importSshConfig,
   removeKnownHosts,
   saveHost,
@@ -373,6 +375,9 @@ function registerIpc(): void {
   ipcMain.handle(CH.vaultImportSshConfig, () => vaultCall(() => importSshConfig()))
   ipcMain.handle(CH.vaultImportKey, (event) =>
     vaultCall(() => importKey(BrowserWindow.fromWebContents(event.sender)))
+  )
+  ipcMain.handle(CH.vaultImportKeyText, (_event, input: VaultKeyTextInput) =>
+    vaultCall(() => importKeyText(input))
   )
   ipcMain.handle(CH.vaultGenerateKey, (_event, input: VaultKeyGenerateInput) =>
     vaultCall(() => generateKey(input))

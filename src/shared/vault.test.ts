@@ -3,6 +3,7 @@ import type { VaultHost, VaultKey } from './types'
 import {
   buildSshCommand,
   isPrivateKeyText,
+  isPublicKeyText,
   knownHostLabel,
   parseKnownHostLine,
   parseKnownHosts,
@@ -235,5 +236,14 @@ describe('input validation', () => {
     expect(isPrivateKeyText('-----BEGIN RSA PRIVATE KEY-----\nabc')).toBe(true)
     expect(isPrivateKeyText('ssh-ed25519 AAAAC3Nza')).toBe(false)
     expect(isPrivateKeyText('')).toBe(false)
+  })
+
+  it('validates pasted public key lines', () => {
+    expect(isPublicKeyText('ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAI test@host')).toBe(true)
+    expect(isPublicKeyText('ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQ==')).toBe(true)
+    expect(isPublicKeyText('ecdsa-sha2-nistp256 AAAAE2VjZHNh')).toBe(true)
+    expect(isPublicKeyText('not a key')).toBe(false)
+    expect(isPublicKeyText('ssh-ed25519')).toBe(false)
+    expect(isPublicKeyText('')).toBe(false)
   })
 })

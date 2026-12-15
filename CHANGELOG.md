@@ -2,6 +2,12 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.6.2] - 2026-12-15
+
+### Added
+
+- `+ ADD KEY` in the SSH Vault Keys tab opens a form to paste an existing private key with an optional public key, or choose a key file from disk. Keys are stored in the vault keys folder with `0600` permissions, fingerprinted with `ssh-keygen`, and the public key is derived when possible. `+ NEW KEY` remains the generator form.
+
 ## [0.6.1] - 2026-12-15
 
 ### Fixed

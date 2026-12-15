@@ -12,6 +12,7 @@ import type {
   VaultHostInput,
   VaultKey,
   VaultKeyGenerateInput,
+  VaultKeyTextInput,
   VaultPayload,
   VaultResult,
   VaultSnippet,
@@ -20,6 +21,8 @@ import type {
 } from '../../shared/types'
 import {
   buildSshCommand,
+  isPrivateKeyText,
+  isPublicKeyText,
   knownHostLabel,
   parseScanTarget,
   validHostname,
@@ -46,6 +49,7 @@ type SubmitResult = {
 type FormState =
   | { kind: 'host'; host?: VaultHost }
   | { kind: 'key' }
+  | { kind: 'add-key' }
   | { kind: 'snippet'; snippet?: VaultSnippet }
 
 type KnownHostGroup = {
@@ -345,10 +349,27 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
     copyText(key.publicKey, 'PUBLIC KEY')
   }
 
-  const importKeyFile = (): void => {
-    void perform(() => window.zshell.vault.importKey()).then((result) => {
-      if (result?.ok && !result.canceled && result.id) setSelectedId(result.id)
-    })
+  const importKeyFile = async (): Promise<SubmitResult> => {
+    const result = await perform(() => window.zshell.vault.importKey())
+    if (!result) return { ok: false, error: 'ANOTHER ACTION IS RUNNING' }
+    if (result.canceled) return { ok: false }
+    if (!result.ok || result.error) {
+      return { ok: false, error: result.error || 'IMPORT FAILED' }
+    }
+    if (result.id) setSelectedId(result.id)
+    setForm(null)
+    return { ok: true, id: result.id }
+  }
+
+  const submitAddKey = async (input: VaultKeyTextInput): Promise<SubmitResult> => {
+    const result = await perform(() => window.zshell.vault.importKeyText(input))
+    if (!result) return { ok: false, error: 'ANOTHER ACTION IS RUNNING' }
+    if (!result.ok || result.error) {
+      return { ok: false, error: result.error || 'SAVE FAILED' }
+    }
+    if (result.id) setSelectedId(result.id)
+    setForm(null)
+    return { ok: true, id: result.id }
   }
 
   const submitKey = async (input: VaultKeyGenerateInput): Promise<SubmitResult> => {
@@ -613,9 +634,9 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
             type="button"
             className="mini-button vault-add"
             disabled={busy}
-            onClick={importKeyFile}
+            onClick={() => setForm({ kind: 'add-key' })}
           >
-            + IMPORT KEY
+            + ADD KEY
           </button>
           <button
             type="button"
@@ -672,7 +693,8 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
             <div className="vault-empty">
               <div className="vault-empty-title">NO KEYS FOUND</div>
               <div className="vault-empty-hint">
-                Import a private key or generate a new one. Keys in ~/.ssh appear here automatically.
+                Paste or import a private key, or generate a new one. Keys in ~/.ssh appear
+                here automatically.
               </div>
             </div>
           ) : filtered.length === 0 ? (
@@ -949,9 +971,11 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
         : 'NEW HOST'
       : form.kind === 'key'
         ? 'NEW KEY'
-        : form.snippet
-          ? `EDIT SNIPPET: ${form.snippet.label}`
-          : 'NEW SNIPPET'
+        : form.kind === 'add-key'
+          ? 'ADD KEY'
+          : form.snippet
+            ? `EDIT SNIPPET: ${form.snippet.label}`
+            : 'NEW SNIPPET'
     : ''
 
   return (
@@ -995,6 +1019,12 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
               />
             ) : form.kind === 'key' ? (
               <KeyForm onSubmit={submitKey} onCancel={() => setForm(null)} />
+            ) : form.kind === 'add-key' ? (
+              <AddKeyForm
+                onSubmit={submitAddKey}
+                onImportFile={importKeyFile}
+                onCancel={() => setForm(null)}
+              />
             ) : (
               <SnippetForm
                 key={form.snippet?.id ?? 'new-snippet'}
@@ -1157,6 +1187,130 @@ function HostForm({
       <div className="vault-form-actions">
         <button type="submit" className="mini-button vault-primary" disabled={submitting}>
           {submitting ? 'SAVING...' : 'SAVE HOST'}
+        </button>
+        <button type="button" className="mini-button" onClick={onCancel}>
+          CANCEL
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function AddKeyForm({
+  onSubmit,
+  onImportFile,
+  onCancel
+}: {
+  onSubmit: (input: VaultKeyTextInput) => Promise<SubmitResult>
+  onImportFile: () => Promise<SubmitResult>
+  onCancel: () => void
+}): ReactElement {
+  const [label, setLabel] = useState('')
+  const [privateKey, setPrivateKey] = useState('')
+  const [publicKey, setPublicKey] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [importing, setImporting] = useState(false)
+
+  const submit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+    event.preventDefault()
+    const trimmedLabel = label.trim()
+    if (!trimmedLabel) {
+      setError('Enter a label for the key.')
+      return
+    }
+    if (!isPrivateKeyText(privateKey)) {
+      setError('Paste a private key that starts with -----BEGIN ... PRIVATE KEY-----.')
+      return
+    }
+    if (publicKey.trim() && !isPublicKeyText(publicKey)) {
+      setError('Public key must be one OpenSSH public key line.')
+      return
+    }
+    setError('')
+    setSubmitting(true)
+    const result = await onSubmit({
+      label: trimmedLabel,
+      privateKey,
+      publicKey: publicKey.trim() || undefined
+    })
+    if (!result.ok) {
+      setError(result.error || 'Could not save the key.')
+      setSubmitting(false)
+    }
+  }
+
+  const chooseFile = async (): Promise<void> => {
+    if (importing || submitting) return
+    setError('')
+    setImporting(true)
+    const result = await onImportFile()
+    if (!result.ok) {
+      if (result.error) setError(result.error)
+      setImporting(false)
+    }
+  }
+
+  const busy = submitting || importing
+
+  return (
+    <form className="vault-form" onSubmit={submit}>
+      <p className="vault-form-hint">
+        Paste an existing private key, or choose a key file from disk. The key is stored in
+        the ZShell vault keys folder with 0600 permissions and never leaves this machine.
+        Encrypted keys are supported and prompt for their passphrase when used.
+      </p>
+      <div className="vault-form-grid">
+        <label className="vault-field is-wide">
+          <span className="vault-label">Label</span>
+          <input
+            className="vault-input"
+            value={label}
+            autoFocus
+            spellCheck={false}
+            placeholder="my server key"
+            onChange={(event) => setLabel(event.target.value)}
+          />
+        </label>
+        <label className="vault-field is-wide">
+          <span className="vault-label">Private key</span>
+          <textarea
+            className="vault-textarea vault-key-textarea"
+            value={privateKey}
+            rows={6}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+            onChange={(event) => setPrivateKey(event.target.value)}
+          />
+        </label>
+        <label className="vault-field is-wide">
+          <span className="vault-label">Public key (optional)</span>
+          <textarea
+            className="vault-textarea vault-key-textarea"
+            value={publicKey}
+            rows={3}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            placeholder="ssh-ed25519 AAAA... (derived when possible)"
+            onChange={(event) => setPublicKey(event.target.value)}
+          />
+        </label>
+      </div>
+      {error ? <div className="vault-form-error">{error}</div> : null}
+      <div className="vault-form-actions">
+        <button type="submit" className="mini-button vault-primary" disabled={busy}>
+          {submitting ? 'SAVING...' : 'SAVE KEY'}
+        </button>
+        <button
+          type="button"
+          className="mini-button"
+          disabled={busy}
+          onClick={() => void chooseFile()}
+        >
+          {importing ? 'OPENING...' : 'CHOOSE FILE'}
         </button>
         <button type="button" className="mini-button" onClick={onCancel}>
           CANCEL

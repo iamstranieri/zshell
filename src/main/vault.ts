@@ -12,6 +12,7 @@ import type {
   VaultHostInput,
   VaultKey,
   VaultKeyGenerateInput,
+  VaultKeyTextInput,
   VaultPayload,
   VaultResult,
   VaultScanInput,
@@ -20,6 +21,7 @@ import type {
 } from '../shared/types'
 import {
   isPrivateKeyText,
+  isPublicKeyText,
   normalizePort,
   parseKnownHostLine,
   parseSshConfig,
@@ -765,6 +767,81 @@ export async function importKey(
   }
   writeVault({ ...vault, keys: [...vault.keys, key] })
   return success({ id, info: 'KEY IMPORTED' })
+}
+
+export async function importKeyText(input: VaultKeyTextInput): Promise<VaultResult> {
+  const label = String(input?.label ?? '').trim().slice(0, 60)
+  if (!label) return failure('LABEL REQUIRED')
+
+  const rawPrivate = String(input?.privateKey ?? '')
+  if (rawPrivate.length > 64 * 1024) return failure('PRIVATE KEY IS TOO LARGE')
+  if (!isPrivateKeyText(rawPrivate)) return failure('INVALID PRIVATE KEY')
+  const privateKey = `${rawPrivate.replace(/\r\n?/g, '\n').replace(/\s+$/, '')}\n`
+
+  const rawPublic = String(input?.publicKey ?? '').trim()
+  if (rawPublic && !isPublicKeyText(rawPublic)) return failure('INVALID PUBLIC KEY')
+  const publicLine = rawPublic
+    ? rawPublic
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .find(Boolean) ?? ''
+    : ''
+
+  const id = newId('key')
+  const dir = keysDir()
+  const dest = path.join(dir, `${slugify(label)}_${id.slice(-5)}`)
+
+  const cleanup = (): void => {
+    for (const target of [dest, `${dest}.pub`]) {
+      try {
+        fs.rmSync(target, { force: true })
+      } catch {
+        // Best effort.
+      }
+    }
+  }
+
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+    fs.chmodSync(dir, 0o700)
+    fs.writeFileSync(dest, privateKey, { mode: 0o600 })
+    fs.chmodSync(dest, 0o600)
+    if (publicLine) {
+      fs.writeFileSync(`${dest}.pub`, `${publicLine}\n`, { mode: 0o644 })
+    }
+  } catch {
+    cleanup()
+    return failure('CANNOT STORE KEY')
+  }
+
+  const meta = await inspectKey(dest)
+  if (!meta) {
+    cleanup()
+    return failure('INVALID OR UNSUPPORTED KEY')
+  }
+
+  const vault = readVault()
+  const duplicate = vault.keys.find((key) => key.fingerprint === meta.fingerprint)
+  if (duplicate) {
+    cleanup()
+    return failure(`KEY ALREADY STORED AS ${duplicate.label}`)
+  }
+
+  const key: VaultKey = {
+    id,
+    label,
+    path: dest,
+    publicKeyPath: publicLine ? `${dest}.pub` : undefined,
+    publicKey: meta.publicKey || publicLine || undefined,
+    type: meta.type,
+    bits: meta.bits,
+    fingerprint: meta.fingerprint,
+    comment: meta.comment,
+    source: 'imported',
+    createdAt: Date.now()
+  }
+  writeVault({ ...vault, keys: [...vault.keys, key] })
+  return success({ id, info: 'KEY SAVED' })
 }
 
 export async function deleteKey(id: string): Promise<VaultResult> {

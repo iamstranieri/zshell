@@ -18,6 +18,7 @@ import type {
   PtyExitEvent,
   VaultHostInput,
   VaultKeyGenerateInput,
+  VaultKeyTextInput,
   VaultPayload,
   VaultScanInput,
   VaultSnippetInput,
@@ -121,6 +122,8 @@ const api: ZShellApi = {
     deleteSnippet: (id: string) => ipcRenderer.invoke(CH.vaultDeleteSnippet, id),
     importSshConfig: () => ipcRenderer.invoke(CH.vaultImportSshConfig),
     importKey: () => ipcRenderer.invoke(CH.vaultImportKey),
+    importKeyText: (input: VaultKeyTextInput) =>
+      ipcRenderer.invoke(CH.vaultImportKeyText, input),
     generateKey: (input: VaultKeyGenerateInput) =>
       ipcRenderer.invoke(CH.vaultGenerateKey, input),
     deleteKey: (id: string) => ipcRenderer.invoke(CH.vaultDeleteKey, id),

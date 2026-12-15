@@ -3688,6 +3688,18 @@ button {
   min-height: 64px;
   line-height: 1.45;
   resize: vertical;
+  user-select: text;
+}
+
+.vault-input {
+  user-select: text;
+}
+
+.vault-key-textarea {
+  min-height: 96px;
+  font-family: var(--font-mono);
+  white-space: pre;
+  overflow: auto;
 }
 
 .vault-input:focus,
