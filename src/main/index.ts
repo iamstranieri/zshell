@@ -109,18 +109,27 @@ if (!doctorMode && !app.requestSingleInstanceLock()) {
 
 let mainWindow: BrowserWindow | null = null
 
-function focusMainWindow(): void {
+function focusMainWindow(): BrowserWindow | null {
   const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
   const target =
     mainWindow && !mainWindow.isDestroyed() ? mainWindow : windows[0]
-  if (!target) return
+  if (!target) return null
   if (target.isMinimized()) target.restore()
   if (!target.isVisible()) target.show()
   target.focus()
+  return target
 }
 
-app.on('second-instance', () => {
-  focusMainWindow()
+app.on('second-instance', (_event, commandLine) => {
+  const target = focusMainWindow()
+  if (
+    target &&
+    !target.isDestroyed() &&
+    Array.isArray(commandLine) &&
+    commandLine.includes('--onboarding')
+  ) {
+    target.webContents.send(CH.uiOnboarding)
+  }
 })
 
 function broadcastConfig(payload: ReturnType<typeof getConfigPayload>): void {
@@ -244,9 +253,9 @@ function registerIpc(): void {
   }))
 
   ipcMain.handle(CH.appOnboarding, () =>
-    getOnboardingStatus(process.argv.includes('--onboarding'))
+    getOnboardingStatus(getConfigPath(), process.argv.includes('--onboarding'))
   )
-  ipcMain.handle(CH.appOnboardingComplete, () => completeOnboarding())
+  ipcMain.handle(CH.appOnboardingComplete, () => completeOnboarding(getConfigPath()))
 
   ipcMain.handle(CH.appUpdateCheck, (_event, force: boolean) => checkForUpdate(!!force))
 

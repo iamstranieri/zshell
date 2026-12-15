@@ -104,7 +104,7 @@ function resolveConfigPath(): string {
       if (fs.existsSync(example)) fs.copyFileSync(example, userConfig)
       else if (fs.existsSync(preset)) fs.copyFileSync(preset, userConfig)
       else fs.writeFileSync(userConfig, JSON.stringify(tronPreset, null, 2))
-      markOnboardingPending()
+      markOnboardingPending(userConfig)
     } catch {
       // If the user data dir is read-only, fall back to the bundled preset.
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import type { AppConfig, Theme } from '../../shared/types'
 import {
   LAYOUT_PRESETS,
@@ -25,13 +25,16 @@ export function Onboarding({
   config,
   themes,
   fresh,
-  onComplete
+  onComplete,
+  onCancel
 }: {
   config: AppConfig
   themes: Theme[]
   fresh: boolean
   onComplete: (choices: OnboardingChoices) => Promise<SaveResult>
+  onCancel: () => void
 }): ReactElement {
+  const panelRef = useRef<HTMLDivElement>(null)
   const [step, setStep] = useState<0 | 1>(0)
   const initialInterface: InterfaceChoice =
     config.app.theme === 'classic' ? 'classic' : 'sci-fi'
@@ -48,6 +51,20 @@ export function Onboarding({
   )
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+
+  useEffect(() => {
+    panelRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || saving) return
+      event.preventDefault()
+      onCancel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onCancel, saving])
 
   useEffect(() => {
     const activeThemeName =
@@ -81,7 +98,14 @@ export function Onboarding({
 
   return (
     <div className="onboarding-root">
-      <div className="onboarding-panel" role="dialog" aria-modal="true" aria-label="ZShell setup">
+      <div
+        ref={panelRef}
+        className="onboarding-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="ZShell setup"
+        tabIndex={-1}
+      >
         <header className="onboarding-head">
           <div className="onboarding-brand">
             <span className="onboarding-mark" aria-hidden="true">
@@ -90,26 +114,39 @@ export function Onboarding({
             <span className="onboarding-brand-name">ZSHELL</span>
             <span className="onboarding-fresh">{fresh ? 'FIRST RUN SETUP' : 'SETUP WIZARD'}</span>
           </div>
-          <div className="onboarding-steps" aria-label="Setup progress">
+          <div className="onboarding-head-right">
+            <div className="onboarding-steps" aria-label="Setup progress">
+              <button
+                type="button"
+                className={cx('onboarding-step', step === 0 && 'is-active', step > 0 && 'is-done')}
+                aria-current={step === 0 ? 'step' : undefined}
+                onClick={() => setStep(0)}
+              >
+                <span>1</span>
+                Interface
+              </button>
+              <span className="onboarding-step-line" aria-hidden="true" />
+              <button
+                type="button"
+                className={cx('onboarding-step', step === 1 && 'is-active')}
+                aria-current={step === 1 ? 'step' : undefined}
+                onClick={() => {
+                  if (step === 1) return
+                  setStep(1)
+                }}
+              >
+                <span>2</span>
+                Layout
+              </button>
+            </div>
             <button
               type="button"
-              className={cx('onboarding-step', step === 0 && 'is-active', step > 0 && 'is-done')}
-              onClick={() => setStep(0)}
+              className="onboarding-close"
+              aria-label="Close setup"
+              disabled={saving}
+              onClick={onCancel}
             >
-              <span>1</span>
-              Interface
-            </button>
-            <span className="onboarding-step-line" aria-hidden="true" />
-            <button
-              type="button"
-              className={cx('onboarding-step', step === 1 && 'is-active')}
-              onClick={() => {
-                if (step === 1) return
-                setStep(1)
-              }}
-            >
-              <span>2</span>
-              Layout
+              Close
             </button>
           </div>
         </header>
@@ -191,7 +228,11 @@ export function Onboarding({
           </div>
         )}
 
-        {error ? <div className="onboarding-error">{error}</div> : null}
+        {error ? (
+          <div className="onboarding-error" role="alert">
+            {error}
+          </div>
+        ) : null}
 
         <footer className="onboarding-foot">
           <button
@@ -202,8 +243,10 @@ export function Onboarding({
           >
             Back
           </button>
-          <span className="onboarding-foot-note">
-            Interface, layout and widgets can be changed later in Settings.
+          <span className="onboarding-foot-note" aria-live="polite">
+            {saving
+              ? 'Building your workspace...'
+              : 'Interface, layout and widgets can be changed later in Settings.'}
           </span>
           {step === 0 ? (
             <button
@@ -218,6 +261,7 @@ export function Onboarding({
               type="button"
               className="onboarding-button is-primary"
               disabled={saving}
+              aria-busy={saving}
               onClick={() => void finish()}
             >
               {saving ? 'Building workspace...' : 'Build workspace'}

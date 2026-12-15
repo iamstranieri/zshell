@@ -2,6 +2,18 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.6.1] - 2026-12-15
+
+### Fixed
+
+- `zshell --onboarding` now opens the setup wizard in the already running window instead of only focusing it.
+- The setup wizard can be closed with Close or Escape without saving, and the preview theme restores the active config when it closes.
+- Rerunning the wizard keeps a manually pinned workspace, and pending onboarding state is scoped to the config file that created it.
+- Choosing Classic keeps existing sci-fi glow and scanline values for when you switch back; classic styling disables them at render time.
+- Onboarding accessibility: focus moves into the dialog, Escape closes it, steps expose `aria-current`, and errors and saving status are announced.
+- Classic theme faint text contrast raised for small labels.
+- AUTOPLACE errors clear when widgets change and are announced with `aria-live`.
+
 ## [0.6.0] - 2026-12-15
 
 ### Added

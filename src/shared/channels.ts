@@ -37,6 +37,7 @@ export const CH = {
   uiFocusToggle: 'ui:focus-toggle',
   uiWorkspacePicker: 'ui:workspace-picker',
   uiSettings: 'ui:settings',
+  uiOnboarding: 'ui:onboarding',
   vaultGet: 'vault:get',
   vaultChanged: 'vault:changed',
   vaultSaveHost: 'vault:save-host',

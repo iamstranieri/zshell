@@ -67,7 +67,8 @@ const api: ZShellApi = {
     onFocusToggle: (callback: () => void) => on<void>(CH.uiFocusToggle, callback),
     onWorkspacePicker: (callback: () => void) =>
       on<void>(CH.uiWorkspacePicker, callback),
-    onSettings: (callback: () => void) => on<void>(CH.uiSettings, callback)
+    onSettings: (callback: () => void) => on<void>(CH.uiSettings, callback),
+    onOpenOnboarding: (callback: () => void) => on<void>(CH.uiOnboarding, callback)
   },
   pty: {
     create: (options: PtyCreateOptions) => ipcRenderer.invoke(CH.ptyCreate, options),

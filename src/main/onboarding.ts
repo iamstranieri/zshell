@@ -3,11 +3,27 @@ import fs from 'node:fs'
 import path from 'node:path'
 import type { OnboardingStatus } from '../shared/types'
 
+type OnboardingFile = {
+  version?: number
+  completed?: boolean
+  configPath?: string
+  completedAt?: number
+}
+
 function onboardingPath(): string {
   return path.join(app.getPath('userData'), 'onboarding.json')
 }
 
-function writeState(value: Record<string, unknown>): void {
+function readState(): OnboardingFile | null {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(onboardingPath(), 'utf8')) as unknown
+    return parsed && typeof parsed === 'object' ? (parsed as OnboardingFile) : null
+  } catch {
+    return null
+  }
+}
+
+function writeState(value: OnboardingFile): void {
   const file = onboardingPath()
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true })
@@ -19,26 +35,27 @@ function writeState(value: Record<string, unknown>): void {
   }
 }
 
-export function markOnboardingPending(): void {
-  writeState({ version: 1, completed: false })
+function normalizedPath(value: string | undefined): string {
+  return value ? path.resolve(value) : ''
 }
 
-export function readOnboardingCompleted(): boolean {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(onboardingPath(), 'utf8')) as {
-      completed?: unknown
-    }
-    return parsed?.completed === true
-  } catch {
-    return false
-  }
+export function markOnboardingPending(configPath: string): void {
+  writeState({
+    version: 1,
+    completed: false,
+    configPath: normalizedPath(configPath)
+  })
 }
 
-export function getOnboardingStatus(forced = false): OnboardingStatus {
-  const file = onboardingPath()
-  const exists = fs.existsSync(file)
-  const completed = readOnboardingCompleted()
-  const pending = exists && !completed
+export function getOnboardingStatus(
+  configPath: string,
+  forced = false
+): OnboardingStatus {
+  const state = readState()
+  const target = normalizedPath(configPath)
+  const sameConfig = Boolean(state?.configPath) && normalizedPath(state?.configPath) === target
+  const completed = Boolean(sameConfig && state?.completed === true)
+  const pending = Boolean(state && sameConfig && state.completed !== true)
   return {
     shouldShow: forced || pending,
     fresh: pending,
@@ -46,7 +63,12 @@ export function getOnboardingStatus(forced = false): OnboardingStatus {
   }
 }
 
-export function completeOnboarding(): { ok: boolean } {
-  writeState({ version: 1, completed: true, completedAt: Date.now() })
+export function completeOnboarding(configPath: string): { ok: boolean } {
+  writeState({
+    version: 1,
+    completed: true,
+    configPath: normalizedPath(configPath),
+    completedAt: Date.now()
+  })
   return { ok: true }
 }

@@ -22,6 +22,7 @@ function WidgetCard({
   index,
   onChange,
   onRemove,
+  placeIssue,
   onAutoPlace,
   onError
 }: {
@@ -29,7 +30,8 @@ function WidgetCard({
   index: number
   onChange: (widget: WidgetInstance) => void
   onRemove: () => void
-  onAutoPlace: () => string | null
+  placeIssue: string
+  onAutoPlace: () => void
   onError: (index: number, message: string | null) => void
 }): ReactElement {
   const definition = WIDGETS[widget.type]
@@ -37,7 +39,6 @@ function WidgetCard({
     JSON.stringify(widget.options ?? {}, null, 2)
   )
   const [error, setError] = useState('')
-  const [placeIssue, setPlaceIssue] = useState('')
 
   const changeOptions = (text: string): void => {
     setOptionsText(text)
@@ -54,7 +55,6 @@ function WidgetCard({
   }
 
   const patchGrid = (key: 'col' | 'row' | 'w' | 'h', value: number): void => {
-    setPlaceIssue('')
     onChange({ ...widget, grid: { ...widget.grid, [key]: value } })
   }
 
@@ -98,7 +98,7 @@ function WidgetCard({
         </SettingsField>
       </div>
       <div className="settings-card-row">
-        <span className="settings-hint">
+        <span className="settings-hint" aria-live="polite">
           {placeIssue
             ? placeIssue
             : `Placed at ${widget.grid.col},${widget.grid.row} at ${widget.grid.w}x${widget.grid.h}.`}
@@ -108,10 +108,7 @@ function WidgetCard({
           type="button"
           className="mini-button"
           title="Find the first free space and a fitting size for this widget"
-          onClick={() => {
-            const issue = onAutoPlace()
-            setPlaceIssue(issue ?? '')
-          }}
+          onClick={onAutoPlace}
         >
           AUTOPLACE
         </button>
@@ -152,6 +149,7 @@ export function WidgetsSection({
 }): ReactElement {
   const [type, setType] = useState('clock')
   const [errors, setErrors] = useState<Record<number, string>>({})
+  const [placeIssues, setPlaceIssues] = useState<Record<string, string>>({})
   const [addIssue, setAddIssue] = useState('')
 
   useEffect(() => {
@@ -168,19 +166,26 @@ export function WidgetsSection({
   }
 
   const update = (index: number, widget: WidgetInstance): void => {
+    setPlaceIssues({})
     onChange(widgets.map((entry, current) => (current === index ? widget : entry)))
   }
 
-  const autoPlace = (index: number): string | null => {
+  const autoPlace = (index: number): void => {
+    const widget = widgets[index]
+    if (!widget) return
     const result = autoPlaceWidget(widgets, index, layout.columns, layout.rows)
-    if (result.issue) return result.issue
+    if (result.issue) {
+      setPlaceIssues({ [widget.id]: result.issue })
+      return
+    }
+    setPlaceIssues({})
     onChange(result.widgets)
-    return null
   }
 
   const remove = (index: number): void => {
     const widget = widgets[index]
     if (!window.confirm(`Remove widget "${widget.id}"?`)) return
+    setPlaceIssues({})
     setErrors((previous) => {
       const next: Record<number, string> = {}
       for (const [key, value] of Object.entries(previous)) {
@@ -200,6 +205,7 @@ export function WidgetsSection({
       return
     }
     setAddIssue('')
+    setPlaceIssues({})
     onChange(result.widgets)
   }
 
@@ -230,6 +236,7 @@ export function WidgetsSection({
             index={index}
             onChange={(next) => update(index, next)}
             onRemove={() => remove(index)}
+            placeIssue={placeIssues[widget.id] ?? ''}
             onAutoPlace={() => autoPlace(index)}
             onError={setError}
           />

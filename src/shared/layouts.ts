@@ -204,17 +204,10 @@ export function buildOnboardingConfig(
       ? options.sciFiTheme
       : fallbackSciFi
   const theme = classic ? 'classic' : sciFiTheme
-  const effects = classic
-    ? { ...base.app.effects, glow: 0, scanlines: false }
-    : {
-        ...base.app.effects,
-        glow: base.app.effects.glow > 0 ? base.app.effects.glow : 0.55,
-        scanlines: true
-      }
 
   return {
     ...base,
-    app: { ...base.app, theme, effects },
+    app: { ...base.app, theme },
     layout: { ...preset.layout },
     widgets: structuredClone(preset.widgets)
   }

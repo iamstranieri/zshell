@@ -86,12 +86,20 @@ export function App(): ReactElement {
       setSettingsOpen(true)
     })
 
+    const offOnboarding = window.zshell.app.onOpenOnboarding(() => {
+      setSettingsOpen(false)
+      setWorkspaceOpen(false)
+      setOnboardingFresh(false)
+      setShowOnboarding(true)
+    })
+
     return () => {
       active = false
       offConfig()
       offFocus()
       offWorkspace()
       offSettings()
+      offOnboarding()
     }
   }, [])
 
@@ -142,14 +150,14 @@ export function App(): ReactElement {
     : null
 
   useEffect(() => {
-    if (!config || !theme) return
+    if (!config || !theme || showOnboarding) return
     const classic = theme.variant === 'classic'
     applyTheme(theme, {
       glow: classic ? 0 : config.app.effects.glow,
       scanlines: classic ? false : config.app.effects.scanlines,
       fontScale: config.app.fontScale
     })
-  }, [config, theme])
+  }, [config, theme, showOnboarding])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
@@ -293,14 +301,8 @@ export function App(): ReactElement {
         }
       }
       await window.zshell.app.completeOnboarding()
-      let nextPayload = saved.payload
-      try {
-        nextPayload = await window.zshell.workspace.activate(null)
-      } catch {
-        // The saved config is still the active config if the workspace state cannot be written.
-      }
       setThemes(await window.zshell.themes.list())
-      setPayload(nextPayload)
+      setPayload(saved.payload)
       setOnboardingFresh(false)
       setShowOnboarding(false)
       localStorage.setItem('zshell.introSeen', '1')
@@ -323,6 +325,10 @@ export function App(): ReactElement {
             themes={themes}
             fresh={onboardingFresh}
             onComplete={completeOnboarding}
+            onCancel={() => {
+              setShowOnboarding(false)
+              setOnboardingFresh(false)
+            }}
           />
         </InfoProvider>
       </ThemeProvider>

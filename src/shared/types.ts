@@ -443,6 +443,7 @@ export type ZShellApi = {
     onFocusToggle: (callback: () => void) => Unsubscribe
     onWorkspacePicker: (callback: () => void) => Unsubscribe
     onSettings: (callback: () => void) => Unsubscribe
+    onOpenOnboarding: (callback: () => void) => Unsubscribe
   }
   pty: {
     create: (options: PtyCreateOptions) => Promise<PtySession>

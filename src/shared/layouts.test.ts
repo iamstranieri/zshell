@@ -44,8 +44,7 @@ describe('layout presets', () => {
       layoutId: 'networking'
     })
     expect(next.app.theme).toBe('classic')
-    expect(next.app.effects.glow).toBe(0)
-    expect(next.app.effects.scanlines).toBe(false)
+    expect(next.app.effects).toEqual(base.app.effects)
     expect(next.widgets.map((widget) => widget.id)).toEqual(
       getLayoutPreset('networking').widgets.map((widget) => widget.id)
     )
@@ -63,9 +62,21 @@ describe('layout presets', () => {
       sciFiTheme: 'blade'
     })
     expect(next.app.theme).toBe('blade')
-    expect(next.app.effects.glow).toBeGreaterThan(0)
-    expect(next.app.effects.scanlines).toBe(true)
+    expect(next.app.effects).toEqual(parsed.config!.app.effects)
     expect(next.widgets.map((widget) => widget.id)).toEqual(['clock', 'term'])
+  })
+
+  it('keeps existing effect settings when switching to the classic interface', () => {
+    const parsed = parseConfig({
+      app: { effects: { glow: 0.85, scanlines: true, boot: true } },
+      widgets: [{ id: 'term', type: 'terminal', grid: { col: 1, row: 1, w: 6, h: 6 } }]
+    })
+    const next = buildOnboardingConfig(parsed.config!, {
+      interface: 'classic',
+      layoutId: 'minimal'
+    })
+    expect(next.app.theme).toBe('classic')
+    expect(next.app.effects).toEqual({ glow: 0.85, scanlines: true, boot: true })
   })
 
   it('defines the classic theme with the classic variant', () => {
