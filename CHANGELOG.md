@@ -2,6 +2,15 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.8.1] - 2026-12-15
+
+### Fixed
+
+- Copy and paste now work outside the terminal. Added a standard Edit menu (Undo, Redo, Cut, Copy, Paste, Paste and Match Style, Delete, Select All) that routes commands through the focused window, so widget inputs, Notes, SSH Vault forms, Serial forms, Settings fields, the options JSON editor and selected widget text all use the system clipboard.
+- Right-click opens a native Cut/Copy/Paste/Select All menu on editable fields and selected widget text. The terminal keeps its own context menu.
+- Widget body text and card metadata are selectable. Buttons and segmented controls stay non-selectable, and text inputs, textareas and selection ranges use text selection.
+- Terminal panes and the Serial xterm console register with the shared edit command handler, so their copy and paste continue to work through the same menu shortcuts.
+
 ## [0.8.0] - 2026-12-15
 
 ### Changed

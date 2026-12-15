@@ -15,6 +15,7 @@ import { useTheme, xtermTheme } from '../theme'
 import { CornerTicks } from '../components/frame'
 import { cx } from '../components/ui'
 import { registerWriter, setActiveCwd } from '../terminal'
+import { registerEditTarget } from '../edit-commands'
 import { baseName, quotePath, shortPath } from '../format'
 import { playKey } from '../sound'
 
@@ -228,6 +229,12 @@ function TerminalPane({
     )
 
     term.open(container)
+    const unregisterEdit = registerEditTarget({
+      root: container,
+      copy: () => (term.hasSelection() ? term.getSelection() : null),
+      paste: (text) => term.paste(text),
+      selectAll: () => term.selectAll()
+    })
     requestAnimationFrame(() => {
       try {
         fit.fit()
@@ -285,20 +292,6 @@ function TerminalPane({
     term.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown') return true
       const key = event.key.toLowerCase()
-
-      if (event.metaKey && key === 'c' && term.hasSelection()) {
-        void window.zshell.app.clipboardWrite(term.getSelection())
-        event.preventDefault()
-        return false
-      }
-
-      if (event.metaKey && key === 'v') {
-        void window.zshell.app.clipboardRead().then((text) => {
-          if (text) term.paste(text)
-        })
-        event.preventDefault()
-        return false
-      }
 
       if (event.metaKey && key === 'k') {
         term.clear()
@@ -368,6 +361,7 @@ function TerminalPane({
       resizeDisposable.dispose()
       osc.dispose()
       observer.disconnect()
+      unregisterEdit()
       try {
         webgl?.dispose()
       } catch {

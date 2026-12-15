@@ -360,6 +360,16 @@ export type MediaState = {
 
 export type MediaControl = 'playpause' | 'next' | 'previous'
 
+export type EditCommand =
+  | 'cut'
+  | 'copy'
+  | 'paste'
+  | 'pasteAndMatchStyle'
+  | 'delete'
+  | 'selectAll'
+  | 'undo'
+  | 'redo'
+
 export type Unsubscribe = () => void
 
 export type VaultTab = 'hosts' | 'keys' | 'snippets' | 'known'
@@ -508,6 +518,7 @@ export type ZShellApi = {
     onWorkspacePicker: (callback: () => void) => Unsubscribe
     onSettings: (callback: () => void) => Unsubscribe
     onOpenOnboarding: (callback: () => void) => Unsubscribe
+    onEditCommand: (callback: (command: EditCommand) => void) => Unsubscribe
   }
   pty: {
     create: (options: PtyCreateOptions) => Promise<PtySession>

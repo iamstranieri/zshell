@@ -14,6 +14,7 @@ import path from 'node:path'
 import { CH } from '../shared/channels'
 import type {
   AppInfo,
+  EditCommand,
   ExecRequest,
   HttpGetRequest,
   MediaControl,
@@ -159,6 +160,11 @@ function sendToFocused(channel: string): void {
   if (window && !window.isDestroyed()) window.webContents.send(channel)
 }
 
+function sendEditCommand(command: EditCommand): void {
+  const window = BrowserWindow.getFocusedWindow()
+  if (window && !window.isDestroyed()) window.webContents.send(CH.editCommand, command)
+}
+
 function createWindow(detached?: string): BrowserWindow {
   const config = getConfigPayload().config
   const width = detached ? 760 : config.app.window.width
@@ -222,6 +228,29 @@ function createWindow(detached?: string): BrowserWindow {
       void shell.openExternal(url)
     }
     return { action: 'deny' }
+  })
+
+  window.webContents.on('context-menu', (_event, params) => {
+    const flags = params.editFlags
+    const template: MenuItemConstructorOptions[] = []
+    if (params.isEditable) {
+      template.push(
+        { label: 'Cut', role: 'cut', enabled: flags.canCut },
+        { label: 'Copy', role: 'copy', enabled: flags.canCopy },
+        { label: 'Paste', role: 'paste', enabled: flags.canPaste },
+        { type: 'separator' },
+        { label: 'Select All', role: 'selectAll', enabled: flags.canSelectAll }
+      )
+    } else if (params.selectionText && params.selectionText.trim().length > 0) {
+      template.push(
+        { label: 'Copy', role: 'copy', enabled: flags.canCopy },
+        { type: 'separator' },
+        { label: 'Select All', role: 'selectAll', enabled: flags.canSelectAll }
+      )
+    }
+    if (template.length > 0) {
+      Menu.buildFromTemplate(template).popup({ window })
+    }
   })
 
   window.webContents.on('will-navigate', (event) => {
@@ -445,6 +474,20 @@ function buildMenu(): void {
         { role: 'unhide' },
         { type: 'separator' },
         { role: 'quit' }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { label: 'Undo', accelerator: 'CommandOrControl+Z', click: () => sendEditCommand('undo') },
+        { label: 'Redo', accelerator: 'Shift+CommandOrControl+Z', click: () => sendEditCommand('redo') },
+        { type: 'separator' },
+        { label: 'Cut', accelerator: 'CommandOrControl+X', click: () => sendEditCommand('cut') },
+        { label: 'Copy', accelerator: 'CommandOrControl+C', click: () => sendEditCommand('copy') },
+        { label: 'Paste', accelerator: 'CommandOrControl+V', click: () => sendEditCommand('paste') },
+        { label: 'Paste and Match Style', accelerator: 'Shift+CommandOrControl+V', click: () => sendEditCommand('pasteAndMatchStyle') },
+        { label: 'Delete', click: () => sendEditCommand('delete') },
+        { label: 'Select All', accelerator: 'CommandOrControl+A', click: () => sendEditCommand('selectAll') }
       ]
     },
     {

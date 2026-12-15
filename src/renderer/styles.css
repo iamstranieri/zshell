@@ -58,6 +58,13 @@ textarea {
 
 button {
   color: inherit;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 ::selection {
@@ -591,6 +598,7 @@ button {
 }
 
 .card-meta {
+  user-select: text;
   font-family: var(--font-mono);
   font-size: calc(12px * var(--font-scale));
   color: var(--faint);
@@ -607,6 +615,7 @@ button {
   min-height: 0;
   padding: 9px 12px 10px;
   overflow: auto;
+  user-select: text;
 }
 
 .card-body.flush {
@@ -3140,6 +3149,7 @@ button {
   min-height: 0;
   overflow: auto;
   padding: 20px 24px;
+  user-select: text;
 }
 
 .settings-section {
@@ -3356,6 +3366,7 @@ select.settings-input option:disabled {
 
 .settings-check {
   display: inline-flex;
+  user-select: none;
   align-items: center;
   gap: 9px;
   min-height: 36px;
@@ -5331,6 +5342,7 @@ html[data-interface='classic'] .onboarding-panel {
   position: relative;
   display: flex;
   flex: 1 1 auto;
+  user-select: none;
   align-items: center;
   justify-content: center;
   min-width: min-content;

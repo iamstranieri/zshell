@@ -35,6 +35,7 @@ import { useConfig } from '../app-context'
 import { xtermTheme, useTheme } from '../theme'
 import { playKey } from '../sound'
 import { cx } from '../components/ui'
+import { registerEditTarget } from '../edit-commands'
 import type { WidgetProps } from './types'
 
 type SerialView = 'setup' | 'idle' | 'console'
@@ -321,21 +322,15 @@ export function SerialWidget({ instance, options }: WidgetProps): ReactElement {
       playKey()
       if (connectedRef.current) void window.zshell.serial.write(sessionId, data)
     })
+    const unregisterEdit = registerEditTarget({
+      root: host,
+      copy: () => (term.hasSelection() ? term.getSelection() : null),
+      paste: (text) => term.paste(text),
+      selectAll: () => term.selectAll()
+    })
     term.attachCustomKeyEventHandler((event) => {
       if (event.type !== 'keydown') return true
       const key = event.key.toLowerCase()
-      if (event.metaKey && key === 'c' && term.hasSelection()) {
-        void window.zshell.app.clipboardWrite(term.getSelection())
-        event.preventDefault()
-        return false
-      }
-      if (event.metaKey && key === 'v') {
-        void window.zshell.app.clipboardRead().then((text) => {
-          if (text) term.paste(text)
-        })
-        event.preventDefault()
-        return false
-      }
       if (event.metaKey && key === 'k') {
         term.clear()
         event.preventDefault()
@@ -358,6 +353,7 @@ export function SerialWidget({ instance, options }: WidgetProps): ReactElement {
     return () => {
       inputDisposable.dispose()
       observer.disconnect()
+      unregisterEdit()
       try {
         term.dispose()
       } catch {

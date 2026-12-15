@@ -34,6 +34,7 @@ export const CH = {
   windowClose: 'window:close',
   windowMinimize: 'window:minimize',
   windowFullscreen: 'window:fullscreen',
+  editCommand: 'edit:command',
   uiFocusToggle: 'ui:focus-toggle',
   uiWorkspacePicker: 'ui:workspace-picker',
   uiSettings: 'ui:settings',

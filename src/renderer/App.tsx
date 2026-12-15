@@ -18,6 +18,7 @@ import { Empty, cx } from './components/ui'
 import { WidgetErrorBoundary, WidgetFrame, ErrorState } from './components/frame'
 import { WIDGET_COMPONENTS } from './widgets/registry'
 import { TerminalCard } from './terminal/TerminalCard'
+import { handleEditCommand } from './edit-commands'
 
 export function App(): ReactElement {
   const [payload, setPayload] = useState<ConfigPayload | null>(null)
@@ -93,6 +94,10 @@ export function App(): ReactElement {
       setShowOnboarding(true)
     })
 
+    const offEdit = window.zshell.app.onEditCommand((command) => {
+      handleEditCommand(command)
+    })
+
     return () => {
       active = false
       offConfig()
@@ -100,6 +105,7 @@ export function App(): ReactElement {
       offWorkspace()
       offSettings()
       offOnboarding()
+      offEdit()
     }
   }, [])
 

@@ -7,6 +7,7 @@ import {
 import { CH } from '../shared/channels'
 import type {
   ConfigPayload,
+  EditCommand,
   Domain,
   ExecRequest,
   HttpGetRequest,
@@ -72,7 +73,9 @@ const api: ZShellApi = {
     onWorkspacePicker: (callback: () => void) =>
       on<void>(CH.uiWorkspacePicker, callback),
     onSettings: (callback: () => void) => on<void>(CH.uiSettings, callback),
-    onOpenOnboarding: (callback: () => void) => on<void>(CH.uiOnboarding, callback)
+    onOpenOnboarding: (callback: () => void) => on<void>(CH.uiOnboarding, callback),
+    onEditCommand: (callback: (command: EditCommand) => void) =>
+      on<EditCommand>(CH.editCommand, callback)
   },
   pty: {
     create: (options: PtyCreateOptions) => ipcRenderer.invoke(CH.ptyCreate, options),

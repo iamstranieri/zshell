@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.8.0.tgz
+npm install -g ./11metrics-zshell-0.8.1.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.8.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.0):
+DMG builds are attached to the [v0.8.1 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.1):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.0/ZShell-0.8.0-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.0/ZShell-0.8.0-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.1/ZShell-0.8.1-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.1/ZShell-0.8.1-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -235,6 +235,8 @@ The config is JSON. `preset` supplies a base, and any section you include overri
 The settings panel (topbar `SETTINGS` or `Cmd+Shift+,`) edits the same file through the schema. Tabs cover app, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates the whole config and rewrites the active file atomically. Saving writes the effective values, so anything inherited from a preset becomes explicit. In the Widgets tab, a fixed left palette lists every widget with its title and description and a filter box. Click a widget to add it at the first free standard position. Each widget has a standard SIZE preset for its type (for example Small, Medium, Large, plus Medium, Large, Wide and Full for the terminal), a COLUMN choice (Left, Center, Right) and a ROW choice (Top, Middle, Bottom). Choices that overlap another widget or do not fit the size are disabled, and the palette disables types with no free standard position. `AUTOPLACE` moves a widget to the first free standard spot. Layout columns and rows are fixed at 4 by 8, and workspaces use the same standard layout; only gap and padding remain editable in the Layout tab.
 
 The full example is `config.example.json`. Widget contracts and defaults live in `src/shared/widget-defs.ts`.
+
+Copy and paste work across the app: `Cmd+C`, `Cmd+V`, `Cmd+X`, `Cmd+A`, `Cmd+Z` and `Shift+Cmd+Z` work in widget inputs, Notes, SSH Vault, Serial forms, Settings fields, the options JSON editor and selected widget text. Right-click opens a native Cut/Copy/Paste/Select All menu on editable fields and selected text. Terminal panes and the Serial console register with the same command routing and keep their own Copy/Paste/Select all context menu.
 
 ### Presets and themes
 
