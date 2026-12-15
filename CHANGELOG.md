@@ -2,6 +2,19 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.8.2] - 2026-12-15
+
+### Added
+
+- SSH Vault hosts now detect the remote operating system after the first login and show a system-specific icon on the host tile instead of the generic server icon. Supported icons: Debian, Ubuntu, Alpine Linux, Arch Linux, Fedora, Red Hat family (RHEL, CentOS, Rocky, AlmaLinux), SUSE, generic Linux, macOS, FreeBSD, OpenBSD, NetBSD and Windows.
+- Detection reads the login banner and remote shell output passively without running extra commands in the SSH session. The echoed local `ssh` command is skipped and shell prompts are ignored, so usernames or hostnames like `ubuntu@host` do not trigger a false match.
+- The detected OS and label persist with the host in `vault.json`. Editing only the label, group, key or notes keeps the icon; changing the address, user or port clears it so the next login re-detects.
+
+### Fixed
+
+- Filesystem folder jump arrows now detect when the active terminal tab is running a remote session (ssh, autossh, mosh-client, sftp, ftp or telnet). Instead of sending a local macOS `cd` path to the remote shell, ZShell opens a new local terminal tab already started in the selected folder and keeps the SSH tab untouched. Local tabs keep the existing `cd` behavior.
+- Terminal tabs report their active PTY session and support opening a new local tab with a starting directory. The main process checks the foreground process group under the tab PTY to distinguish an active remote client from a local shell.
+
 ## [0.8.1] - 2026-12-15
 
 ### Fixed

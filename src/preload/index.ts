@@ -21,6 +21,7 @@ import type {
   SerialClosedEvent,
   SerialOpenInput,
   VaultHostInput,
+  VaultHostOsInput,
   VaultKeyGenerateInput,
   VaultKeyTextInput,
   VaultPayload,
@@ -85,7 +86,8 @@ const api: ZShellApi = {
     dispose: (id: string) => ipcRenderer.send(CH.ptyDispose, id),
     onData: (callback: (event: PtyDataEvent) => void) => on<PtyDataEvent>(CH.ptyData, callback),
     onExit: (callback: (event: PtyExitEvent) => void) => on<PtyExitEvent>(CH.ptyExit, callback),
-    onCwd: (callback: (event: PtyCwdEvent) => void) => on<PtyCwdEvent>(CH.ptyCwd, callback)
+    onCwd: (callback: (event: PtyCwdEvent) => void) => on<PtyCwdEvent>(CH.ptyCwd, callback),
+    isRemote: (id: string) => ipcRenderer.invoke(CH.ptyRemote, id)
   },
   metrics: {
     subscribe: (id: string, domain: Domain, interval: number) =>
@@ -132,6 +134,8 @@ const api: ZShellApi = {
   vault: {
     get: () => ipcRenderer.invoke(CH.vaultGet),
     saveHost: (input: VaultHostInput) => ipcRenderer.invoke(CH.vaultSaveHost, input),
+    setHostOs: (input: VaultHostOsInput) =>
+      ipcRenderer.invoke(CH.vaultSetHostOs, input),
     deleteHost: (id: string) => ipcRenderer.invoke(CH.vaultDeleteHost, id),
     saveSnippet: (input: VaultSnippetInput) =>
       ipcRenderer.invoke(CH.vaultSaveSnippet, input),

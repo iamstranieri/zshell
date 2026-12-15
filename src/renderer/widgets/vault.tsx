@@ -28,7 +28,10 @@ import {
   validHostname,
   validUser
 } from '../../shared/vault'
-import { runInTerminal, useTerminalKnown } from '../terminal'
+import { getActiveTerminalSession, runInTerminal, useTerminalKnown } from '../terminal'
+import { watchVaultHostLogin } from '../vault-os-watch'
+import { VaultOsIcon } from '../components/vault-os-icon'
+import { vaultOsLabel } from '../../shared/vault-os'
 import { cx } from '../components/ui'
 import type { WidgetProps } from './types'
 
@@ -308,9 +311,13 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
   const connectHost = (host: VaultHost): void => {
     const key = keyById.get(host.keyId) ?? null
     const command = buildSshCommand(host, key)
+    const stopWatching = host.os
+      ? null
+      : watchVaultHostLogin({ hostId: host.id, sessionId: getActiveTerminalSession() })
     if (runInTerminal(command)) {
       notify(`CONNECTING ${host.label || host.host}`, 'ok')
     } else {
+      stopWatching?.()
       notify('NO ACTIVE TERMINAL', 'warn')
     }
   }
@@ -549,10 +556,17 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
               className={cx('vault-tile', selectedId === host.id && 'is-selected')}
               onClick={() => setSelectedId(host.id)}
               onDoubleClick={() => connectHost(host)}
-              title={`Double-click to connect: ${buildSshCommand(host, keyById.get(host.keyId) ?? null)}`}
+              title={`Double-click to connect: ${buildSshCommand(host, keyById.get(host.keyId) ?? null)}${
+                host.os
+                  ? `\nDetected system: ${host.osLabel || vaultOsLabel(host.os)}`
+                  : ''
+              }`}
             >
-              <span className="vault-tile-icon">
-                <VaultIcon name="hosts" />
+              <span
+                className={cx('vault-tile-icon', host.os && 'has-os')}
+                title={host.os ? host.osLabel || vaultOsLabel(host.os) : undefined}
+              >
+                {host.os ? <VaultOsIcon os={host.os} /> : <VaultIcon name="hosts" />}
               </span>
               <span className="vault-tile-copy">
                 <span className="vault-tile-label ellipsis">{host.label || host.host}</span>

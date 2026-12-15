@@ -21,6 +21,7 @@ import type {
   PtyCreateOptions,
   SerialOpenInput,
   VaultHostInput,
+  VaultHostOsInput,
   VaultKeyGenerateInput,
   VaultKeyTextInput,
   VaultPayload,
@@ -52,6 +53,7 @@ import {
   disposeAll,
   disposeForWindow,
   disposePty,
+  ptyIsRemote,
   resizePty,
   writePty
 } from './pty'
@@ -85,7 +87,8 @@ import {
   removeKnownHosts,
   saveHost,
   saveSnippet,
-  scanKnownHost
+  scanKnownHost,
+  setHostOs
 } from './vault'
 
 const startedAt = Date.now()
@@ -318,6 +321,7 @@ function registerIpc(): void {
     resizePty(id, cols, rows)
   )
   ipcMain.on(CH.ptyDispose, (_event, id: string) => disposePty(id))
+  ipcMain.handle(CH.ptyRemote, (_event, id: string) => ptyIsRemote(String(id ?? '')))
 
   ipcMain.on(
     CH.metricsSubscribe,
@@ -409,6 +413,9 @@ function registerIpc(): void {
   ipcMain.handle(CH.vaultGet, () => getVaultPayload())
   ipcMain.handle(CH.vaultSaveHost, (_event, input: VaultHostInput) =>
     vaultCall(() => saveHost(input))
+  )
+  ipcMain.handle(CH.vaultSetHostOs, (_event, input: VaultHostOsInput) =>
+    vaultCall(() => setHostOs(input))
   )
   ipcMain.handle(CH.vaultDeleteHost, (_event, id: string) =>
     vaultCall(() => deleteHost(String(id ?? '')))

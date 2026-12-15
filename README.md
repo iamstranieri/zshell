@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.8.1.tgz
+npm install -g ./11metrics-zshell-0.8.2.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.8.1 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.1):
+DMG builds are attached to the [v0.8.2 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.2):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.1/ZShell-0.8.1-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.1/ZShell-0.8.1-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.2/ZShell-0.8.2-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.2/ZShell-0.8.2-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -303,7 +303,7 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 }
 ```
 
-`filesystem` and `git` also write into the active terminal. The filesystem card follows the shell working directory. Click a folder name to browse it inside the card, or the arrow at the right edge to send `cd` to the active terminal. Clicking a file types its quoted path. `+N MORE` loads all remaining entries and the list scrolls inside the card. The git card follows the terminal directory, shows inline actions, and draws the working tree of changed files:
+`filesystem` and `git` also write into the active terminal. The filesystem card follows the shell working directory. Click a folder name to browse it inside the card, or the arrow at the right edge to send `cd` to the active terminal. If the active terminal tab is connected over SSH, mosh, sftp or telnet, the arrow opens a new local terminal tab already started in that folder instead of sending a local macOS path to the remote shell. Clicking a file types its quoted path. `+N MORE` loads all remaining entries and the list scrolls inside the card. The git card follows the terminal directory, shows inline actions, and draws the working tree of changed files:
 
 ```json
 "options": {
@@ -316,7 +316,7 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 
 `STATUS`, `PULL`, `PUSH`, `COMMIT` and `GRAPH` run against the card repository through `git -C`. `INIT` appears when the directory is not a repository. The commit form stages all changes before it writes the commit command into the terminal.
 
-`vault` is a Termius-style SSH workspace inside the grid: saved hosts, keychain, snippets and known hosts.
+`vault` is a Termius-style SSH workspace inside the grid: saved hosts, keychain, snippets and known hosts. After the first login from the vault, ZShell reads the remote login banner and replaces the host's generic server icon with an icon for the detected system (Debian, Ubuntu, Alpine, Arch, Fedora, Red Hat family, SUSE, macOS, BSD or Windows). Detection is passive and never sends extra commands to the SSH session; editing the host address, user or port clears the stored system so the next login detects it again.
 
 ```json
 "options": {

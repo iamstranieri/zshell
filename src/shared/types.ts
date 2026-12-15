@@ -391,6 +391,21 @@ export type VaultKey = {
   exists?: boolean
 }
 
+export type VaultOs =
+  | 'debian'
+  | 'ubuntu'
+  | 'alpine'
+  | 'arch'
+  | 'fedora'
+  | 'redhat'
+  | 'suse'
+  | 'linux'
+  | 'macos'
+  | 'freebsd'
+  | 'openbsd'
+  | 'netbsd'
+  | 'windows'
+
 export type VaultHost = {
   id: string
   label: string
@@ -401,6 +416,9 @@ export type VaultHost = {
   group: string
   notes: string
   createdAt: number
+  os?: VaultOs | null
+  osLabel?: string
+  osDetectedAt?: number
 }
 
 export type VaultSnippet = {
@@ -460,6 +478,12 @@ export type VaultHostInput = {
   keyId?: string
   group?: string
   notes?: string
+}
+
+export type VaultHostOsInput = {
+  id: string
+  os: string
+  label?: string
 }
 
 export type VaultSnippetInput = {
@@ -528,6 +552,7 @@ export type ZShellApi = {
     onData: (callback: (event: PtyDataEvent) => void) => Unsubscribe
     onExit: (callback: (event: PtyExitEvent) => void) => Unsubscribe
     onCwd: (callback: (event: PtyCwdEvent) => void) => Unsubscribe
+    isRemote: (id: string) => Promise<boolean>
   }
   metrics: {
     subscribe: (id: string, domain: Domain, interval: number) => void
@@ -566,6 +591,7 @@ export type ZShellApi = {
   vault: {
     get: () => Promise<VaultPayload>
     saveHost: (input: VaultHostInput) => Promise<VaultResult>
+    setHostOs: (input: VaultHostOsInput) => Promise<VaultResult>
     deleteHost: (id: string) => Promise<VaultResult>
     saveSnippet: (input: VaultSnippetInput) => Promise<VaultResult>
     deleteSnippet: (id: string) => Promise<VaultResult>

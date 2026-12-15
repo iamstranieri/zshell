@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useMetric, useSeries } from '../metrics'
-import { useTerminalCwd, cdInTerminal, writeToTerminal } from '../terminal'
+import {
+  useTerminalCwd,
+  cdInTerminal,
+  writeToTerminal,
+  getActiveTerminalSession,
+  openTerminalTab
+} from '../terminal'
 import { useNow } from '../components/ui'
 import { Bar, Chip, Empty, KV, Loading, Sparkline, cx } from '../components/ui'
 import {
@@ -439,7 +445,21 @@ export function FilesystemWidget({ options }: WidgetProps) {
   const remaining = state.entries.length - entries.length
   const parent = target.split('/').slice(0, -1).join('/') || '/'
 
-  const jump = (path: string, name: string): void => {
+  const jump = async (path: string, name: string): Promise<void> => {
+    const session = getActiveTerminalSession()
+    if (session) {
+      let remote = false
+      try {
+        remote = await window.zshell.pty.isRemote(session)
+      } catch {
+        remote = false
+      }
+      if (remote && getActiveTerminalSession() === session) {
+        const opened = openTerminalTab(path)
+        setFeedback(opened ? `NEW TAB ${name}` : 'NO ACTIVE TERMINAL')
+        return
+      }
+    }
     const sent = cdInTerminal(path)
     setFeedback(sent ? `CD ${name}` : 'NO ACTIVE TERMINAL')
   }
@@ -489,10 +509,10 @@ export function FilesystemWidget({ options }: WidgetProps) {
               <button
                 type="button"
                 className="fs-jump"
-                aria-label={`cd to ${entry.name} in the active terminal`}
-                title={known ? `cd ${entry.path}` : 'Terminal not ready'}
+                aria-label={`cd to ${entry.name} in the active terminal or a new local tab when remote`}
+                title={known ? `cd ${entry.path} (opens a local tab when SSH is active)` : 'Terminal not ready'}
                 disabled={!known}
-                onClick={() => jump(entry.path, entry.name)}
+                onClick={() => void jump(entry.path, entry.name)}
               >
                 <span className="fs-jump-icon" aria-hidden="true" />
               </button>

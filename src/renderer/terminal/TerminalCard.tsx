@@ -14,7 +14,14 @@ import type { TerminalSettings } from '../../shared/types'
 import { useTheme, xtermTheme } from '../theme'
 import { CornerTicks } from '../components/frame'
 import { cx } from '../components/ui'
-import { registerWriter, setActiveCwd } from '../terminal'
+import {
+  clearActiveTerminalSession,
+  registerTabOpener,
+  publishTerminalOutput,
+  registerWriter,
+  setActiveCwd,
+  setActiveTerminalSession
+} from '../terminal'
 import { registerEditTarget } from '../edit-commands'
 import { baseName, quotePath, shortPath } from '../format'
 import { playKey } from '../sound'
@@ -23,6 +30,7 @@ type Tab = {
   id: string
   title: string
   cwd: string
+  startCwd?: string
 }
 
 let tabCounter = 0
@@ -44,11 +52,19 @@ export function TerminalCard({
   const [tabs, setTabs] = useState<Tab[]>(() => [nextTab()])
   const [activeId, setActiveId] = useState(() => tabs[0]?.id ?? 'tab-1')
 
-  const openTab = useCallback(() => {
+  const openTab = useCallback((startCwd?: string) => {
     const tab = nextTab()
+    if (startCwd) tab.startCwd = startCwd
     setTabs((previous) => [...previous, tab])
     setActiveId(tab.id)
   }, [])
+
+  useEffect(() => {
+    return registerTabOpener((startCwd) => {
+      openTab(startCwd)
+      return true
+    })
+  }, [openTab])
 
   const closeTab = useCallback(
     (id: string) => {
@@ -121,7 +137,7 @@ export function TerminalCard({
               ) : null}
             </div>
           ))}
-          <button type="button" className="term-tab-new" aria-label="New tab" onClick={openTab}>
+          <button type="button" className="term-tab-new" aria-label="New tab" onClick={() => openTab()}>
             +
           </button>
         </div>
@@ -136,6 +152,7 @@ export function TerminalCard({
             key={tab.id}
             tabId={tab.id}
             active={tab.id === activeId}
+            startCwd={tab.startCwd}
             config={config}
             fontSize={fontSize}
             onCwd={updateCwd}
@@ -152,6 +169,7 @@ export function TerminalCard({
 function TerminalPane({
   tabId,
   active,
+  startCwd,
   config,
   fontSize,
   onCwd,
@@ -161,6 +179,7 @@ function TerminalPane({
 }: {
   tabId: string
   active: boolean
+  startCwd?: string
   config: TerminalSettings
   fontSize: number
   onCwd: (id: string, cwd: string) => void
@@ -248,6 +267,7 @@ function TerminalPane({
 
     const dataOff = window.zshell.pty.onData((event) => {
       if (event.id === sessionRef.current) {
+        publishTerminalOutput(event.id, event.data)
         term.write(event.data)
         return
       }
@@ -328,7 +348,7 @@ function TerminalPane({
       .create({
         shell: config.shell,
         args: config.args,
-        cwd: config.cwd,
+        cwd: startCwd || config.cwd,
         cols: term.cols,
         rows: term.rows,
         shellIntegration: config.shellIntegration
@@ -339,6 +359,7 @@ function TerminalPane({
           return
         }
         sessionRef.current = session.id
+        if (activeRef.current) setActiveTerminalSession(session.id)
         callbacksRef.current.onCwd(tabId, session.cwd)
         const buffered = early.get(session.id)
         if (buffered) term.write(buffered)
@@ -369,7 +390,11 @@ function TerminalPane({
       }
       term.dispose()
       termRef.current = null
-      if (sessionRef.current) window.zshell.pty.dispose(sessionRef.current)
+      if (sessionRef.current) {
+        clearActiveTerminalSession(sessionRef.current)
+        window.zshell.pty.dispose(sessionRef.current)
+        sessionRef.current = null
+      }
     }
     // The terminal session is created once per tab. Config changes apply to new tabs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -394,6 +419,7 @@ function TerminalPane({
 
   useEffect(() => {
     if (!active) return
+    setActiveTerminalSession(sessionRef.current)
     requestAnimationFrame(() => {
       try {
         fitRef.current?.fit()
@@ -407,7 +433,11 @@ function TerminalPane({
       if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
       else pendingRef.current.push(data)
     }
-    return registerWriter(write, () => termRef.current?.clear())
+    const unregisterWriter = registerWriter(write, () => termRef.current?.clear())
+    return () => {
+      unregisterWriter()
+      if (sessionRef.current) clearActiveTerminalSession(sessionRef.current)
+    }
   }, [active])
 
   const handleDrop = (event: DragEvent<HTMLDivElement>): void => {

@@ -10,6 +10,7 @@ import type {
   VaultData,
   VaultHost,
   VaultHostInput,
+  VaultHostOsInput,
   VaultKey,
   VaultKeyGenerateInput,
   VaultKeyTextInput,
@@ -19,6 +20,10 @@ import type {
   VaultSnippet,
   VaultSnippetInput
 } from '../shared/types'
+import {
+  normalizeVaultOs,
+  vaultOsLabel
+} from '../shared/vault-os'
 import {
   isPrivateKeyText,
   isPublicKeyText,
@@ -157,7 +162,7 @@ function normalizeHost(raw: unknown): VaultHost | null {
   const host = String(record.host ?? '').trim()
   if (!validHostname(host)) return null
   const user = String(record.user ?? '').trim()
-  return {
+  const normalized: VaultHost = {
     id: String(record.id ?? '').trim() || newId('host'),
     label: String(record.label ?? '').trim().slice(0, 60) || host,
     host,
@@ -168,6 +173,14 @@ function normalizeHost(raw: unknown): VaultHost | null {
     notes: String(record.notes ?? '').trim().slice(0, 400),
     createdAt: Number(record.createdAt) || Date.now()
   }
+  const os = normalizeVaultOs(record.os)
+  if (os) {
+    normalized.os = os
+    normalized.osLabel =
+      String(record.osLabel ?? '').trim().slice(0, 80) || vaultOsLabel(os)
+    normalized.osDetectedAt = Number(record.osDetectedAt) || Date.now()
+  }
+  return normalized
 }
 
 function normalizeKey(raw: unknown): VaultKey | null {
@@ -478,8 +491,9 @@ export async function saveHost(input: VaultHostInput): Promise<VaultResult> {
   const existingIndex = input.id
     ? vault.hosts.findIndex((entry) => entry.id === input.id)
     : -1
+  const previous = existingIndex >= 0 ? vault.hosts[existingIndex] : null
   const nextHost: VaultHost = {
-    id: existingIndex >= 0 ? vault.hosts[existingIndex].id : newId('host'),
+    id: previous ? previous.id : newId('host'),
     label,
     host,
     user,
@@ -487,7 +501,17 @@ export async function saveHost(input: VaultHostInput): Promise<VaultResult> {
     keyId,
     group,
     notes,
-    createdAt: existingIndex >= 0 ? vault.hosts[existingIndex].createdAt : Date.now()
+    createdAt: previous ? previous.createdAt : Date.now()
+  }
+  if (
+    previous?.os &&
+    previous.host === host &&
+    previous.user === user &&
+    previous.port === port
+  ) {
+    nextHost.os = previous.os
+    if (previous.osLabel) nextHost.osLabel = previous.osLabel
+    if (previous.osDetectedAt) nextHost.osDetectedAt = previous.osDetectedAt
   }
   const hosts = [...vault.hosts]
   if (existingIndex >= 0) hosts[existingIndex] = nextHost
@@ -497,6 +521,30 @@ export async function saveHost(input: VaultHostInput): Promise<VaultResult> {
     id: nextHost.id,
     info: existingIndex >= 0 ? 'HOST UPDATED' : 'HOST SAVED'
   })
+}
+
+export async function setHostOs(input: VaultHostOsInput): Promise<VaultResult> {
+  const id = String(input?.id ?? '').trim()
+  const os = normalizeVaultOs(input?.os)
+  if (!os) return failure('UNSUPPORTED SYSTEM')
+  const vault = readVault()
+  const index = vault.hosts.findIndex((entry) => entry.id === id)
+  if (index < 0) return failure('HOST NOT FOUND')
+  const existing = vault.hosts[index]
+  const label = String(input?.label ?? '').trim().slice(0, 80) || vaultOsLabel(os)
+  if (existing.os === os && existing.osLabel === label) {
+    return success({ info: 'HOST SYSTEM UNCHANGED' })
+  }
+  const nextHost: VaultHost = {
+    ...existing,
+    os,
+    osLabel: label,
+    osDetectedAt: Date.now()
+  }
+  const hosts = [...vault.hosts]
+  hosts[index] = nextHost
+  writeVault({ ...vault, hosts })
+  return success({ info: 'HOST SYSTEM DETECTED' })
 }
 
 export async function deleteHost(id: string): Promise<VaultResult> {

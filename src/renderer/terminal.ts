@@ -10,7 +10,11 @@ let snapshot: CwdSnapshot = { cwd: '', known: false }
 let writer: ((data: string) => void) | null = null
 let clearer: (() => void) | null = null
 let writerToken = 0
+let tabOpener: ((cwd?: string) => boolean) | null = null
+let tabOpenerToken = 0
+let activeSessionId: string | null = null
 const listeners = new Set<() => void>()
+const outputListeners = new Set<(sessionId: string, data: string) => void>()
 
 function emit(): void {
   for (const listener of listeners) listener()
@@ -44,6 +48,45 @@ export function registerWriter(
       clearer = null
     }
   }
+}
+
+export function registerTabOpener(opener: (cwd?: string) => boolean): () => void {
+  const token = ++tabOpenerToken
+  tabOpener = opener
+  return () => {
+    if (tabOpenerToken === token) tabOpener = null
+  }
+}
+
+export function openTerminalTab(cwd?: string): boolean {
+  if (!tabOpener) return false
+  return tabOpener(cwd)
+}
+
+export function setActiveTerminalSession(id: string | null): void {
+  activeSessionId = id
+}
+
+export function clearActiveTerminalSession(id: string): void {
+  if (activeSessionId === id) activeSessionId = null
+}
+
+export function getActiveTerminalSession(): string | null {
+  return activeSessionId
+}
+
+export function subscribeTerminalOutput(
+  listener: (sessionId: string, data: string) => void
+): () => void {
+  outputListeners.add(listener)
+  return () => {
+    outputListeners.delete(listener)
+  }
+}
+
+export function publishTerminalOutput(sessionId: string, data: string): void {
+  if (!sessionId || !data) return
+  for (const listener of outputListeners) listener(sessionId, data)
 }
 
 export function writeToTerminal(data: string): boolean {

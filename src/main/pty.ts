@@ -1,5 +1,6 @@
 import { app, webContents } from 'electron'
 import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -18,6 +19,8 @@ type Session = {
 }
 
 const sessions = new Map<string, Session>()
+const execFileAsync = promisify(execFile)
+const REMOTE_PROGRAMS = new Set(['ssh', 'autossh', 'mosh-client', 'sftp', 'ftp', 'telnet'])
 let counter = 0
 
 function send(wcId: number, channel: string, payload: unknown): void {
@@ -273,4 +276,51 @@ export function disposeAll(): void {
 
 export function ptySessionCount(): number {
   return sessions.size
+}
+
+export async function ptyIsRemote(id: string): Promise<boolean> {
+  const session = sessions.get(id)
+  if (!session) return false
+  try {
+    const { stdout } = await execFileAsync(
+      '/bin/ps',
+      ['-ax', '-o', 'pid=,ppid=,pgid=,tpgid=,ucomm='],
+      { timeout: 1500, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }
+    )
+    const procs = new Map<
+      number,
+      { pid: number; ppid: number; pgid: number; tpgid: number; comm: string }
+    >()
+    const children = new Map<number, number[]>()
+    for (const line of stdout.split('\n')) {
+      const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/)
+      if (!match) continue
+      const proc = {
+        pid: Number(match[1]),
+        ppid: Number(match[2]),
+        pgid: Number(match[3]),
+        tpgid: Number(match[4]),
+        comm: match[5].trim()
+      }
+      procs.set(proc.pid, proc)
+      const list = children.get(proc.ppid)
+      if (list) list.push(proc.pid)
+      else children.set(proc.ppid, [proc.pid])
+    }
+    const queue = [session.pid]
+    const seen = new Set<number>()
+    while (queue.length > 0) {
+      const pid = queue.shift() as number
+      if (seen.has(pid)) continue
+      seen.add(pid)
+      const proc = procs.get(pid)
+      if (proc && REMOTE_PROGRAMS.has(proc.comm)) {
+        if (!proc.pgid || !proc.tpgid || proc.pgid === proc.tpgid) return true
+      }
+      for (const child of children.get(pid) ?? []) queue.push(child)
+    }
+  } catch {
+    return false
+  }
+  return false
 }

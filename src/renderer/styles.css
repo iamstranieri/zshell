@@ -3814,6 +3814,12 @@ select.settings-input option:disabled {
   background: rgba(0, 0, 0, 0.25);
 }
 
+.vault-tile-icon.has-os {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
 .vault-tile-copy {
   display: flex;
   flex-direction: column;
