@@ -106,6 +106,7 @@ Launch:
   --focus           start with the terminal only
   --foreground      keep the launcher attached to this terminal for debugging
   --status          show the app, runtime and log locations
+  --onboarding      open the first-run setup wizard
   --doctor          check ZShell runtime, config, shell, node-pty and metrics
   --version         print the version
   --help            print this help

@@ -42,6 +42,7 @@ export function SettingsPanel({
   path,
   initialTab,
   onClose,
+  onOpenOnboarding,
   onSaved
 }: {
   config: AppConfig
@@ -49,6 +50,7 @@ export function SettingsPanel({
   path: string
   initialTab: SettingsTab
   onClose: () => void
+  onOpenOnboarding?: () => void
   onSaved: (payload: ConfigPayload) => void
 }): ReactElement {
   const [draft, setDraft] = useState<AppConfig>(() => structuredClone(config))
@@ -337,6 +339,26 @@ export function SettingsPanel({
               <div className="settings-hint">
                 Window size applies on next launch. Theme, topbar and effects apply after save.
               </div>
+              {onOpenOnboarding ? (
+                <div className="settings-card-row">
+                  <span className="settings-label">SETUP</span>
+                  <span className="settings-hint">
+                    Re-run the first-run wizard to pick an interface and layout preset again.
+                    Existing workspaces are kept.
+                  </span>
+                  <span className="settings-spacer" />
+                  <button
+                    type="button"
+                    className="mini-button"
+                    onClick={() => {
+                      if (dirty && !window.confirm('Discard unsaved settings?')) return
+                      onOpenOnboarding()
+                    }}
+                  >
+                    SETUP WIZARD
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
 

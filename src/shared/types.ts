@@ -142,15 +142,24 @@ export type TerminalTheme = {
   palette: string[]
 }
 
+export type ThemeVariant = 'sci-fi' | 'classic'
+
 export type Theme = {
   name: string
   label: string
+  variant?: ThemeVariant
   colors: Record<string, string>
   terminal: TerminalTheme
   effects: {
     glow: number
     scanlines: number
   }
+}
+
+export type OnboardingStatus = {
+  shouldShow: boolean
+  fresh: boolean
+  completed: boolean
 }
 
 export type ConfigPayload = {
@@ -429,6 +438,8 @@ export type ZShellApi = {
     clipboardWrite: (text: string) => Promise<void>
     getPathForFile: (file: File) => string
     detachWidget: (id: string) => Promise<void>
+    onboarding: () => Promise<OnboardingStatus>
+    completeOnboarding: () => Promise<{ ok: boolean }>
     onFocusToggle: (callback: () => void) => Unsubscribe
     onWorkspacePicker: (callback: () => void) => Unsubscribe
     onSettings: (callback: () => void) => Unsubscribe

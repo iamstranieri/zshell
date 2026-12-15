@@ -1,0 +1,48 @@
+{
+  "name": "classic",
+  "label": "Classic",
+  "variant": "classic",
+  "colors": {
+    "bg": "#171826",
+    "bgAlt": "#1e2033",
+    "panel": "rgba(255,255,255,0.035)",
+    "panelStrong": "rgba(255,255,255,0.075)",
+    "line": "rgba(160,164,214,0.18)",
+    "lineStrong": "rgba(160,164,214,0.36)",
+    "text": "#e9e9f5",
+    "dim": "#a3a5c4",
+    "faint": "#6e7094",
+    "accent": "#8d7bf6",
+    "accentSoft": "rgba(141,123,246,0.18)",
+    "ok": "#7ee2b8",
+    "warn": "#ffc46b",
+    "danger": "#ff6b8a",
+    "grid": "rgba(255,255,255,0.018)"
+  },
+  "terminal": {
+    "background": "#171826",
+    "foreground": "#e4e5f0",
+    "cursor": "#8d7bf6",
+    "cursorAccent": "#171826",
+    "selectionBackground": "rgba(141,123,246,0.35)",
+    "palette": [
+      "#171826",
+      "#ff6b8a",
+      "#7ee2b8",
+      "#ffd166",
+      "#7aa2f7",
+      "#c099ff",
+      "#7dcfff",
+      "#e4e5f0",
+      "#6e7094",
+      "#ff8fa3",
+      "#a5e8cd",
+      "#ffe0a3",
+      "#9ab8fa",
+      "#d4b8ff",
+      "#a5e4ff",
+      "#ffffff"
+    ]
+  },
+  "effects": { "glow": 0, "scanlines": 0 }
+}

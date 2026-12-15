@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactEle
 import type { AppInfo, ConfigPayload, Theme, WidgetInstance } from '../shared/types'
 import { WIDGETS } from '../shared/widget-defs'
 import { applyWorkspace, pickWorkspace } from '../shared/workspaces'
+import { buildOnboardingConfig } from '../shared/layouts'
 import { ThemeProvider, applyTheme } from './theme'
 import { ConfigProvider, InfoProvider } from './app-context'
 import { initMetrics } from './metrics'
@@ -11,6 +12,7 @@ import { BootScreen } from './components/BootScreen'
 import { FirstRunToast } from './components/FirstRunToast'
 import { WorkspaceSwitcher } from './components/WorkspaceSwitcher'
 import { SettingsPanel, type SettingsTab } from './components/SettingsPanel'
+import { Onboarding, type OnboardingChoices } from './components/Onboarding'
 import { IncidentMonitor } from './components/IncidentMonitor'
 import { Empty, cx } from './components/ui'
 import { WidgetErrorBoundary, WidgetFrame, ErrorState } from './components/frame'
@@ -36,6 +38,8 @@ export function App(): ReactElement {
   const [workspaceWipe, setWorkspaceWipe] = useState(0)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('app')
+  const [showOnboarding, setShowOnboarding] = useState(false)
+  const [onboardingFresh, setOnboardingFresh] = useState(false)
   const fontInitialized = useRef(false)
   const cwd = useTerminalCwd()
 
@@ -48,12 +52,17 @@ export function App(): ReactElement {
     void Promise.all([
       window.zshell.config.get(),
       window.zshell.themes.list(),
-      window.zshell.app.info()
-    ]).then(([nextPayload, nextThemes, nextInfo]) => {
+      window.zshell.app.info(),
+      window.zshell.app.onboarding()
+    ]).then(([nextPayload, nextThemes, nextInfo, nextOnboarding]) => {
       if (!active) return
       setPayload(nextPayload)
       setThemes(nextThemes)
       setInfo(nextInfo)
+      if (!detachedId && nextOnboarding.shouldShow) {
+        setOnboardingFresh(nextOnboarding.fresh)
+        setShowOnboarding(true)
+      }
     })
 
     const offConfig = window.zshell.config.onChanged((nextPayload) => {
@@ -134,9 +143,10 @@ export function App(): ReactElement {
 
   useEffect(() => {
     if (!config || !theme) return
+    const classic = theme.variant === 'classic'
     applyTheme(theme, {
-      glow: config.app.effects.glow,
-      scanlines: config.app.effects.scanlines,
+      glow: classic ? 0 : config.app.effects.glow,
+      scanlines: classic ? false : config.app.effects.scanlines,
       fontScale: config.app.fontScale
     })
   }, [config, theme])
@@ -261,6 +271,64 @@ export function App(): ReactElement {
     config.app.effects.boot &&
     !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+  const completeOnboarding = async (
+    choices: OnboardingChoices
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!payload) return { ok: false, error: 'Config is not ready.' }
+    const next = buildOnboardingConfig(payload.config, {
+      interface: choices.interface,
+      layoutId: choices.layoutId,
+      sciFiTheme: choices.sciFiTheme
+    })
+    if (onboardingFresh) {
+      next.workspaces = []
+      next.incidents = []
+    }
+    try {
+      const saved = await window.zshell.config.save(next)
+      if (!saved.ok) {
+        return {
+          ok: false,
+          error: saved.errors[0]?.message || 'Could not save the workspace config.'
+        }
+      }
+      await window.zshell.app.completeOnboarding()
+      let nextPayload = saved.payload
+      try {
+        nextPayload = await window.zshell.workspace.activate(null)
+      } catch {
+        // The saved config is still the active config if the workspace state cannot be written.
+      }
+      setThemes(await window.zshell.themes.list())
+      setPayload(nextPayload)
+      setOnboardingFresh(false)
+      setShowOnboarding(false)
+      localStorage.setItem('zshell.introSeen', '1')
+      setShowIntro(false)
+      return { ok: true }
+    } catch (reason) {
+      return {
+        ok: false,
+        error: reason instanceof Error ? reason.message : 'Could not save the workspace config.'
+      }
+    }
+  }
+
+  if (showOnboarding && !showBoot) {
+    return (
+      <ThemeProvider value={theme}>
+        <InfoProvider value={info}>
+          <Onboarding
+            config={payload.config}
+            themes={themes}
+            fresh={onboardingFresh}
+            onComplete={completeOnboarding}
+          />
+        </InfoProvider>
+      </ThemeProvider>
+    )
+  }
+
   const selectWorkspace = (name: string | null): void => {
     void window.zshell.workspace.activate(name).then((next) => {
       setPayload(next)
@@ -383,6 +451,11 @@ export function App(): ReactElement {
                 path={payload.path}
                 initialTab={settingsTab}
                 onClose={() => setSettingsOpen(false)}
+                onOpenOnboarding={() => {
+                  setSettingsOpen(false)
+                  setOnboardingFresh(false)
+                  setShowOnboarding(true)
+                }}
                 onSaved={(next) => {
                   setPayload(next)
                   setSettingsOpen(false)

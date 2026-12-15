@@ -66,7 +66,9 @@ export function BootScreen({
         <div className="boot-brand" style={{ color: accent }}>
           ZSHELL
         </div>
-        <div className="boot-sub">SCI-FI TERMINAL / SYSTEM CONSOLE</div>
+        <div className="boot-sub">
+          {theme.variant === 'classic' ? 'TERMINAL / SYSTEM MONITOR' : 'SCI-FI TERMINAL / SYSTEM CONSOLE'}
+        </div>
         <div className="boot-log">
           {lines.map((line, index) => (
             <div className="boot-line" key={`${index}-${line}`}>

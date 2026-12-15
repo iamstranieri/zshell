@@ -7,6 +7,8 @@ export const CH = {
   workspaceActivate: 'workspace:activate',
   themesList: 'themes:list',
   appInfo: 'app:info',
+  appOnboarding: 'app:onboarding',
+  appOnboardingComplete: 'app:onboarding-complete',
   appUpdateCheck: 'app:update-check',
   appOpenExternal: 'app:open-external',
   clipboardRead: 'app:clipboard-read',

@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.5.0.tgz
+npm install -g ./11metrics-zshell-0.6.0.tgz
 zshell
 ```
 
@@ -38,6 +38,8 @@ The first launch copies `config.example.json` to:
 ~/Library/Application Support/ZShell/config.json
 ```
 
+On first launch, after the boot screen, a two-step setup wizard asks for your interface (Sci-fi or Classic) and a starting layout (Programming focus, Networking focus, System monitor, or Minimal terminal). The result becomes your default workspace config. Re-run the wizard from `SETTINGS > APP > SETUP WIZARD` or `zshell --onboarding`.
+
 The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+,` opens the settings panel, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+P` opens the workspace switcher.
 
 `zshell` launches in the background and returns your prompt immediately. On npm installs, it builds a self-contained app at `~/Applications/ZShell.app`, so ZShell shows up in Spotlight, Launchpad and the Dock like a normal Mac app. The launcher writes app output to `~/Library/Application Support/ZShell/logs/main.log`.
@@ -46,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.5.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.5.0):
+DMG builds are attached to the [v0.6.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.6.0):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.5.0/ZShell-0.5.0-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.5.0/ZShell-0.5.0-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.6.0/ZShell-0.6.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.6.0/ZShell-0.6.0-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -92,6 +94,7 @@ zshell --preset blade           # override the preset
 zshell --focus                  # terminal only, no widget grid
 zshell --foreground             # stay attached to this terminal for debugging
 zshell --status                 # show the app bundle, runtime and log paths
+zshell --onboarding             # open the first-run setup wizard
 zshell --doctor                 # check ZShell runtime, config, shell, node-pty, metrics
 zshell --version
 zshell --help
@@ -230,7 +233,7 @@ The config is JSON. `preset` supplies a base, and any section you include overri
 - A broken JSON file or an overlap keeps the last valid config active and shows a fault overlay with the exact path.
 - The file is watched. Save and the UI updates without restarting the terminal.
 
-The settings panel (topbar `SETTINGS` or `Cmd+Shift+,`) edits the same file through the schema. Tabs cover app, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates the whole config and rewrites the active file atomically. Saving writes the effective values, so anything inherited from a preset becomes explicit.
+The settings panel (topbar `SETTINGS` or `Cmd+Shift+,`) edits the same file through the schema. Tabs cover app, topbar, layout, terminal, base widgets, per-workspace widgets, workspaces and incidents. SAVE validates the whole config and rewrites the active file atomically. Saving writes the effective values, so anything inherited from a preset becomes explicit. In the widgets tab, `AUTOPLACE` moves a widget to the first free grid area using its preferred size, and `ADD WIDGET` sizes new widgets from the same per-type defaults.
 
 The full example is `config.example.json`. Widget contracts and defaults live in `src/shared/widget-defs.ts`.
 
@@ -238,7 +241,7 @@ The full example is `config.example.json`. Widget contracts and defaults live in
 
 Presets: `tron` (default), `blade`, `minimal`, `ops`.
 
-Themes: `tron`, `blade`, `matrix`, `nord`, `ghost`. A theme is a JSON file with UI colors, the 16-color terminal palette, and effect values. Add your own to `~/Library/Application Support/ZShell/themes/`.
+Themes: `tron`, `classic`, `blade`, `matrix`, `nord`, `ghost`. A theme is a JSON file with UI colors, the 16-color terminal palette, and effect values. The `classic` theme sets `"variant": "classic"`, which switches the chrome to the clean interface: system typography, rounded panels and no scanlines or glow. Add your own to `~/Library/Application Support/ZShell/themes/`.
 
 ## Widgets
 

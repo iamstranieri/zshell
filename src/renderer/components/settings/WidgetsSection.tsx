@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import type { LayoutSettings, WidgetInstance } from '../../../shared/types'
 import { WIDGETS, WIDGET_LIST } from '../../../shared/widget-defs'
-import { placeWidget } from '../../../shared/grid'
+import { autoPlaceWidget, placeWidget } from '../../../shared/grid'
 import { NumberInput, Select, SettingsField, TextInput } from './controls'
 
 function optionsError(type: string, parsed: unknown): string | null {
@@ -22,12 +22,14 @@ function WidgetCard({
   index,
   onChange,
   onRemove,
+  onAutoPlace,
   onError
 }: {
   widget: WidgetInstance
   index: number
   onChange: (widget: WidgetInstance) => void
   onRemove: () => void
+  onAutoPlace: () => string | null
   onError: (index: number, message: string | null) => void
 }): ReactElement {
   const definition = WIDGETS[widget.type]
@@ -35,6 +37,7 @@ function WidgetCard({
     JSON.stringify(widget.options ?? {}, null, 2)
   )
   const [error, setError] = useState('')
+  const [placeIssue, setPlaceIssue] = useState('')
 
   const changeOptions = (text: string): void => {
     setOptionsText(text)
@@ -51,6 +54,7 @@ function WidgetCard({
   }
 
   const patchGrid = (key: 'col' | 'row' | 'w' | 'h', value: number): void => {
+    setPlaceIssue('')
     onChange({ ...widget, grid: { ...widget.grid, [key]: value } })
   }
 
@@ -92,6 +96,25 @@ function WidgetCard({
         <SettingsField label="H">
           <NumberInput value={widget.grid.h} min={1} onChange={(value) => patchGrid('h', value)} />
         </SettingsField>
+      </div>
+      <div className="settings-card-row">
+        <span className="settings-hint">
+          {placeIssue
+            ? placeIssue
+            : `Placed at ${widget.grid.col},${widget.grid.row} at ${widget.grid.w}x${widget.grid.h}.`}
+        </span>
+        <span className="settings-spacer" />
+        <button
+          type="button"
+          className="mini-button"
+          title="Find the first free space and a fitting size for this widget"
+          onClick={() => {
+            const issue = onAutoPlace()
+            setPlaceIssue(issue ?? '')
+          }}
+        >
+          AUTOPLACE
+        </button>
       </div>
 
       <SettingsField label="OPTIONS" hint={definition?.description} wide>
@@ -148,6 +171,13 @@ export function WidgetsSection({
     onChange(widgets.map((entry, current) => (current === index ? widget : entry)))
   }
 
+  const autoPlace = (index: number): string | null => {
+    const result = autoPlaceWidget(widgets, index, layout.columns, layout.rows)
+    if (result.issue) return result.issue
+    onChange(result.widgets)
+    return null
+  }
+
   const remove = (index: number): void => {
     const widget = widgets[index]
     if (!window.confirm(`Remove widget "${widget.id}"?`)) return
@@ -200,6 +230,7 @@ export function WidgetsSection({
             index={index}
             onChange={(next) => update(index, next)}
             onRemove={() => remove(index)}
+            onAutoPlace={() => autoPlace(index)}
             onError={setError}
           />
         ))}

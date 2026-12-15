@@ -62,6 +62,8 @@ const api: ZShellApi = {
       }
     },
     detachWidget: (id: string) => ipcRenderer.invoke(CH.windowDetach, id),
+    onboarding: () => ipcRenderer.invoke(CH.appOnboarding),
+    completeOnboarding: () => ipcRenderer.invoke(CH.appOnboardingComplete),
     onFocusToggle: (callback: () => void) => on<void>(CH.uiFocusToggle, callback),
     onWorkspacePicker: (callback: () => void) =>
       on<void>(CH.uiWorkspacePicker, callback),

@@ -12,6 +12,7 @@ import type {
 import { mergeConfig, parseConfig } from '../shared/schema'
 import { stripRuntimeConfig } from '../shared/config-clean'
 import { loadTheme } from './themes'
+import { markOnboardingPending } from './onboarding'
 import tronPreset from '../../presets/tron.json'
 
 type InitOptions = {
@@ -103,6 +104,7 @@ function resolveConfigPath(): string {
       if (fs.existsSync(example)) fs.copyFileSync(example, userConfig)
       else if (fs.existsSync(preset)) fs.copyFileSync(preset, userConfig)
       else fs.writeFileSync(userConfig, JSON.stringify(tronPreset, null, 2))
+      markOnboardingPending()
     } catch {
       // If the user data dir is read-only, fall back to the bundled preset.
     }

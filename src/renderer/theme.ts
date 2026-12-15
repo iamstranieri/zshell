@@ -26,6 +26,7 @@ export function applyTheme(
     options.scanlines ? String(theme.effects.scanlines) : '0'
   )
   root.style.setProperty('--font-scale', String(options.fontScale))
+  root.dataset.interface = theme.variant === 'classic' ? 'classic' : 'sci-fi'
 }
 
 function camelToKebab(value: string): string {

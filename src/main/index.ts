@@ -62,6 +62,7 @@ import {
   tailFile
 } from './integrations'
 import { runDoctor } from './doctor'
+import { completeOnboarding, getOnboardingStatus } from './onboarding'
 import {
   deleteHost,
   deleteKey,
@@ -241,6 +242,11 @@ function registerIpc(): void {
     userData: app.getPath('userData'),
     startedAt
   }))
+
+  ipcMain.handle(CH.appOnboarding, () =>
+    getOnboardingStatus(process.argv.includes('--onboarding'))
+  )
+  ipcMain.handle(CH.appOnboardingComplete, () => completeOnboarding())
 
   ipcMain.handle(CH.appUpdateCheck, (_event, force: boolean) => checkForUpdate(!!force))
 

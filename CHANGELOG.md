@@ -2,7 +2,13 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-15
+
+### Added
+
+- First-run setup wizard after the boot screen: pick a Sci-fi or Classic interface, then a starting layout (Programming focus, Networking focus, System monitor, or Minimal terminal). The choice builds the default workspace config. Re-open it from `SETTINGS > APP > SETUP WIZARD` or `zshell --onboarding`.
+- Classic interface theme (`classic`) with rounded cards, system typography, and no scanlines or glow. It is listed in the theme picker and selected by the Classic wizard option.
+- `AUTOPLACE` in the widget editor finds the first free grid area and a fitting size for a widget. `ADD WIDGET` now uses per-widget preferred sizes.
 
 ### Changed
 
