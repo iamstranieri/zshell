@@ -30,6 +30,7 @@ import {
 } from '../../shared/vault'
 import {
   getActiveTerminalSession,
+  openTerminalTabSession,
   runInTerminal,
   setActiveTabLabel,
   useTerminalKnown
@@ -319,8 +320,40 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
     const key = keyById.get(host.keyId) ?? null
     const command = buildSshCommand(host, key)
     const label = host.label || host.host
-    const sessionId = getActiveTerminalSession()
-    const start = (): void => {
+    const armPassword = async (sessionId: string): Promise<void> => {
+      if (!host.hasPassword) return
+      try {
+        await window.zshell.vault.armPassword(host.id, sessionId)
+      } catch {
+        // Fall back to the normal interactive password prompt.
+      }
+    }
+    const run = async (): Promise<void> => {
+      const activeSession = getActiveTerminalSession()
+      if (activeSession) {
+        let remote = false
+        try {
+          remote = await window.zshell.pty.isRemote(activeSession)
+        } catch {
+          remote = false
+        }
+        if (remote && getActiveTerminalSession() === activeSession) {
+          const newSession = await openTerminalTabSession({ label })
+          if (!newSession) {
+            notify('NO ACTIVE TERMINAL', 'warn')
+            return
+          }
+          await armPassword(newSession)
+          if (!host.os) {
+            watchVaultHostLogin({ hostId: host.id, sessionId: newSession })
+          }
+          window.zshell.pty.input(newSession, `${command}\r`)
+          notify(`NEW TAB ${label}`, 'ok')
+          return
+        }
+      }
+      const sessionId = getActiveTerminalSession()
+      if (sessionId) await armPassword(sessionId)
       const stopWatching = host.os
         ? null
         : watchVaultHostLogin({ hostId: host.id, sessionId })
@@ -332,14 +365,7 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
         notify('NO ACTIVE TERMINAL', 'warn')
       }
     }
-    if (host.hasPassword && sessionId) {
-      void window.zshell.vault
-        .armPassword(host.id, sessionId)
-        .then(() => start())
-        .catch(() => start())
-    } else {
-      start()
-    }
+    void run()
   }
 
   const copyHostCommand = (host: VaultHost): void => {

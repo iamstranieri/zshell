@@ -6,12 +6,19 @@ type CwdSnapshot = {
   known: boolean
 }
 
+export type OpenTerminalTabOptions = {
+  cwd?: string
+  label?: string
+}
+
 let snapshot: CwdSnapshot = { cwd: '', known: false }
 let writer: ((data: string) => void) | null = null
 let clearer: (() => void) | null = null
 let writerToken = 0
 let tabOpener: ((cwd?: string) => boolean) | null = null
 let tabOpenerToken = 0
+let tabSessionOpener: ((options: OpenTerminalTabOptions) => Promise<string | null>) | null = null
+let tabSessionToken = 0
 let tabLabelSetter: ((label: string | null) => boolean) | null = null
 let tabLabelToken = 0
 let activeSessionId: string | null = null
@@ -63,6 +70,23 @@ export function registerTabOpener(opener: (cwd?: string) => boolean): () => void
 export function openTerminalTab(cwd?: string): boolean {
   if (!tabOpener) return false
   return tabOpener(cwd)
+}
+
+export function registerTabSessionOpener(
+  opener: (options: OpenTerminalTabOptions) => Promise<string | null>
+): () => void {
+  const token = ++tabSessionToken
+  tabSessionOpener = opener
+  return () => {
+    if (tabSessionToken === token) tabSessionOpener = null
+  }
+}
+
+export function openTerminalTabSession(
+  options: OpenTerminalTabOptions = {}
+): Promise<string | null> {
+  if (!tabSessionOpener) return Promise.resolve(null)
+  return tabSessionOpener(options)
 }
 
 export function registerTabLabelSetter(

@@ -3,8 +3,10 @@ import {
   clearActiveTerminalSession,
   getActiveTerminalSession,
   openTerminalTab,
+  openTerminalTabSession,
   registerTabLabelSetter,
   registerTabOpener,
+  registerTabSessionOpener,
   setActiveTabLabel,
   setActiveTerminalSession
 } from './terminal'
@@ -31,6 +33,21 @@ describe('terminal navigation helpers', () => {
 
   it('returns false when no terminal tab opener is registered', () => {
     expect(openTerminalTab('/tmp')).toBe(false)
+  })
+
+  it('opens a labelled tab and resolves the new session id', async () => {
+    const calls: Array<{ cwd?: string; label?: string }> = []
+    cleanup = registerTabSessionOpener(async (options) => {
+      calls.push(options)
+      return 'pty-9'
+    })
+    await expect(openTerminalTabSession({ label: 'prod web' })).resolves.toBe('pty-9')
+    await expect(openTerminalTabSession()).resolves.toBe('pty-9')
+    expect(calls).toEqual([{ label: 'prod web' }, {}])
+  })
+
+  it('resolves null when no tab session opener is registered', async () => {
+    await expect(openTerminalTabSession({ label: 'prod' })).resolves.toBeNull()
   })
 
   it('sets the active terminal tab label through the registered setter', () => {

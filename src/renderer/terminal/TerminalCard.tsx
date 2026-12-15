@@ -18,10 +18,12 @@ import {
   clearActiveTerminalSession,
   registerTabLabelSetter,
   registerTabOpener,
-  publishTerminalOutput,
+  registerTabSessionOpener,
   registerWriter,
+  publishTerminalOutput,
   setActiveCwd,
-  setActiveTerminalSession
+  setActiveTerminalSession,
+  type OpenTerminalTabOptions
 } from '../terminal'
 import { registerEditTarget } from '../edit-commands'
 import { baseName, quotePath, shortPath } from '../format'
@@ -38,9 +40,16 @@ type Tab = {
 
 let tabCounter = 0
 
-function nextTab(): Tab {
+function nextTab(options?: OpenTerminalTabOptions): Tab {
   tabCounter += 1
-  return { id: `tab-${tabCounter}`, title: 'zsh', cwd: '' }
+  const tab: Tab = { id: `tab-${tabCounter}`, title: 'zsh', cwd: '' }
+  if (options?.cwd) tab.startCwd = options.cwd
+  if (options?.label) {
+    tab.remoteLabel = options.label
+    tab.remoteSource = 'vault'
+    tab.title = options.label
+  }
+  return tab
 }
 
 function tabTitle(cwd: string, remoteLabel: string | undefined, home: string): string {
@@ -60,12 +69,43 @@ export function TerminalCard({
 }): ReactElement {
   const [tabs, setTabs] = useState<Tab[]>(() => [nextTab()])
   const [activeId, setActiveId] = useState(() => tabs[0]?.id ?? 'tab-1')
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
+  const homeRef = useRef(home)
+  homeRef.current = home
+  const pendingSessionsRef = useRef(new Map<string, (sessionId: string | null) => void>())
 
   const openTab = useCallback((startCwd?: string) => {
-    const tab = nextTab()
-    if (startCwd) tab.startCwd = startCwd
+    const tab = nextTab(startCwd ? { cwd: startCwd } : undefined)
     setTabs((previous) => [...previous, tab])
     setActiveId(tab.id)
+  }, [])
+
+  const openTabSession = useCallback(
+    (options: OpenTerminalTabOptions = {}): Promise<string | null> => {
+      const tab = nextTab(options)
+      return new Promise((resolve) => {
+        let settled = false
+        let timer = 0
+        const finish = (sessionId: string | null): void => {
+          if (settled) return
+          settled = true
+          window.clearTimeout(timer)
+          pendingSessionsRef.current.delete(tab.id)
+          resolve(sessionId)
+        }
+        pendingSessionsRef.current.set(tab.id, finish)
+        timer = window.setTimeout(() => finish(null), 5000)
+        setTabs((previous) => [...previous, tab])
+        setActiveId(tab.id)
+      })
+    },
+    []
+  )
+
+  const handleSession = useCallback((id: string, sessionId: string) => {
+    const finish = pendingSessionsRef.current.get(id)
+    if (finish) finish(sessionId)
   }, [])
 
   useEffect(() => {
@@ -75,10 +115,16 @@ export function TerminalCard({
     })
   }, [openTab])
 
-  const activeIdRef = useRef(activeId)
-  activeIdRef.current = activeId
-  const homeRef = useRef(home)
-  homeRef.current = home
+  useEffect(() => {
+    return registerTabSessionOpener((options) => openTabSession(options))
+  }, [openTabSession])
+
+  useEffect(() => {
+    const pending = pendingSessionsRef.current
+    return () => {
+      for (const finish of [...pending.values()]) finish(null)
+    }
+  }, [])
 
   useEffect(() => {
     return registerTabLabelSetter((label) => {
@@ -102,6 +148,8 @@ export function TerminalCard({
   const closeTab = useCallback(
     (id: string) => {
       if (tabs.length <= 1) return
+      const pending = pendingSessionsRef.current.get(id)
+      if (pending) pending(null)
       const index = tabs.findIndex((tab) => tab.id === id)
       const next = tabs.filter((tab) => tab.id !== id)
       setTabs(next)
@@ -223,6 +271,7 @@ export function TerminalCard({
             fontSize={fontSize}
             onCwd={updateCwd}
             onRemote={updateRemote}
+            onSession={handleSession}
             onNewTab={openTab}
             onCloseTab={closeTab}
             onActivate={() => setActiveId(tab.id)}
@@ -241,6 +290,7 @@ function TerminalPane({
   fontSize,
   onCwd,
   onRemote,
+  onSession,
   onNewTab,
   onCloseTab,
   onActivate
@@ -252,6 +302,7 @@ function TerminalPane({
   fontSize: number
   onCwd: (id: string, cwd: string) => void
   onRemote: (id: string, info: PtyRemoteInfo | null) => void
+  onSession: (id: string, sessionId: string) => void
   onNewTab: () => void
   onCloseTab: (id: string) => void
   onActivate: () => void
@@ -267,8 +318,8 @@ function TerminalPane({
   const [error, setError] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
-  const callbacksRef = useRef({ onCwd, onRemote, onNewTab, onCloseTab })
-  callbacksRef.current = { onCwd, onRemote, onNewTab, onCloseTab }
+  const callbacksRef = useRef({ onCwd, onRemote, onSession, onNewTab, onCloseTab })
+  callbacksRef.current = { onCwd, onRemote, onSession, onNewTab, onCloseTab }
   const scheduleRemoteRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -366,10 +417,21 @@ function TerminalPane({
     }
     scheduleRemoteRef.current = scheduleRemoteCheck
 
+    let idleRemoteTimer: number | null = null
+    const queueIdleRemoteCheck = (): void => {
+      if (disposed || !activeRef.current) return
+      if (idleRemoteTimer !== null) window.clearTimeout(idleRemoteTimer)
+      idleRemoteTimer = window.setTimeout(() => {
+        idleRemoteTimer = null
+        checkRemote()
+      }, 250)
+    }
+
     const dataOff = window.zshell.pty.onData((event) => {
       if (event.id === sessionRef.current) {
         publishTerminalOutput(event.id, event.data)
         term.write(event.data)
+        queueIdleRemoteCheck()
         return
       }
       const current = early.get(event.id) ?? ''
@@ -392,9 +454,6 @@ function TerminalPane({
       playKey()
       if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
       else pendingRef.current.push(data)
-      if (data.includes('\r') || data.includes('\n') || data === '\x03' || data === '\x04') {
-        scheduleRemoteCheck()
-      }
     })
 
     const resizeDisposable = term.onResize(({ cols, rows }) => {
@@ -464,6 +523,7 @@ function TerminalPane({
         }
         sessionRef.current = session.id
         if (activeRef.current) setActiveTerminalSession(session.id)
+        callbacksRef.current.onSession(tabId, session.id)
         callbacksRef.current.onCwd(tabId, session.cwd)
         const buffered = early.get(session.id)
         if (buffered) term.write(buffered)
@@ -481,6 +541,8 @@ function TerminalPane({
       disposed = true
       for (const timer of remoteTimers) window.clearTimeout(timer)
       remoteTimers.clear()
+      if (idleRemoteTimer !== null) window.clearTimeout(idleRemoteTimer)
+      idleRemoteTimer = null
       scheduleRemoteRef.current = null
       dataOff()
       exitOff()
@@ -540,7 +602,6 @@ function TerminalPane({
     const write = (data: string): void => {
       if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
       else pendingRef.current.push(data)
-      if (data.includes('\r') || data.includes('\n')) scheduleRemoteRef.current?.()
     }
     const unregisterWriter = registerWriter(write, () => termRef.current?.clear())
     return () => {

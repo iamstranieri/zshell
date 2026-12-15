@@ -2,6 +2,18 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.8.4] - 2026-12-16
+
+### Fixed
+
+- macOS hosts now detect and show the Apple icon after the first login. macOS SSH sessions usually show only `Last login` without a distro banner, so when no OS banner is recognized ZShell waits for the first shell prompt and runs a one-shot probe using `sw_vers`, `/etc/os-release` or `uname -s`. The probe output is wrapped in an invisible OSC 777 marker and parsed before rendering, so the terminal stays clean. It only runs after confirming the foreground process is a remote client, and password, passphrase and host-key prompts are never mistaken for a shell prompt.
+- Shell prompt detection also handles compact zsh prompts such as `MacBookAir%` as well as `user@host ~ %` and `user@host:~$`.
+
+### Added
+
+- Connecting a vault host while the active terminal tab is already in a remote session (ssh, autossh, mosh-client, sftp, ftp or telnet) now opens a new local terminal tab for the new SSH connection instead of typing `ssh` into the remote shell. The new tab gets the vault host label as soon as it opens, the saved password is armed for the new session, and the existing SSH tab keeps running untouched.
+- Terminal tabs refresh their remote state when output goes idle, so SSH labels appear for direct vault launches and clear back to the local folder title when the remote client exits, even without pressing another key.
+
 ## [0.8.3] - 2026-12-16
 
 ### Added

@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.8.3.tgz
+npm install -g ./11metrics-zshell-0.8.4.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.8.3 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.3):
+DMG builds are attached to the [v0.8.4 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.4):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.3/ZShell-0.8.3-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.3/ZShell-0.8.3-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.4/ZShell-0.8.4-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.4/ZShell-0.8.4-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -316,7 +316,7 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 
 `STATUS`, `PULL`, `PUSH`, `COMMIT` and `GRAPH` run against the card repository through `git -C`. `INIT` appears when the directory is not a repository. The commit form stages all changes before it writes the commit command into the terminal.
 
-`vault` is a Termius-style SSH workspace inside the grid: saved hosts, keychain, snippets and known hosts. After the first login from the vault, ZShell reads the remote login banner and replaces the host's generic server icon with an icon for the detected system (Debian, Ubuntu, Alpine, Arch, Fedora, Red Hat family, SUSE, macOS, BSD or Windows). Detection is passive and never sends extra commands to the SSH session; editing the host address, user or port clears the stored system so the next login detects it again.
+`vault` is a Termius-style SSH workspace inside the grid: saved hosts, keychain, snippets and known hosts. After the first login from the vault, ZShell reads the remote login banner and replaces the host's generic server icon with an icon for the detected system (Debian, Ubuntu, Alpine, Arch, Fedora, Red Hat family, SUSE, macOS, BSD or Windows). When the login output has no recognizable system banner, such as macOS showing only `Last login`, ZShell waits for the first shell prompt and runs one compact probe (`sw_vers`, `/etc/os-release`, `uname -s`). The probe output is wrapped in an invisible OSC marker and parsed before rendering, and the probe only runs when the terminal confirms a foreground remote client is active. Editing the host address, user or port clears the stored system so the next login detects it again.
 
 ```json
 "options": {
@@ -325,7 +325,7 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 }
 ```
 
-- **Hosts** store a label, hostname, user, port, optional key, optional password and notes. Double-click a host (or press `CONNECT`) to write `ssh [-p port] [-i key] [-o IdentitiesOnly=yes] user@host` into the active terminal tab. When a saved password exists, ZShell supplies it once when the foreground SSH client reaches its password prompt; the password is never echoed or passed on the command line. The form shows a masked Password field when editing, and `Remove saved password` clears it. `IMPORT CONFIG` adds the concrete `Host` blocks from `~/.ssh/config`; aliases stay as the destination so `ProxyCommand`, `ProxyJump` and other config rules still apply.
+- **Hosts** store a label, hostname, user, port, optional key, optional password and notes. Double-click a host (or press `CONNECT`) to write `ssh [-p port] [-i key] [-o IdentitiesOnly=yes] user@host` into the active terminal tab. If the active terminal tab is already in an SSH, mosh, sftp or telnet session, ZShell opens a new local terminal tab for the new connection instead, leaving the existing session untouched. When a saved password exists, ZShell supplies it once when the foreground SSH client reaches its password prompt; the password is never echoed or passed on the command line. The form shows a masked Password field when editing, and `Remove saved password` clears it. `IMPORT CONFIG` adds the concrete `Host` blocks from `~/.ssh/config`; aliases stay as the destination so `ProxyCommand`, `ProxyJump` and other config rules still apply.
 - **Keys** lists private keys found in `~/.ssh` (referenced in place, read-only) plus keys added or generated in the vault. Stored keys live in `~/Library/Application Support/ZShell/vault/keys/` with `0600` permissions. `+ ADD KEY` opens a form to paste an existing private key (and optional public key) or choose a key file from disk. `+ NEW KEY` creates ED25519 or RSA pairs, optionally with a passphrase; passphrases are passed to `ssh-keygen` and never stored. `COPY PUB` copies the public key line.
 - **Snippets** save commands. Double-click (or press `RUN`) sends the command to the active terminal; `COPY` puts it on the clipboard.
 - **Known Hosts** groups `~/.ssh/known_hosts` by host with SHA256 fingerprints. `SCAN` runs `ssh-keyscan` for a host or `host:port` and appends the keys. `REMOVE` deletes every key line for that host and keeps a `known_hosts.old` backup.

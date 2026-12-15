@@ -195,6 +195,20 @@ export type VaultOsDetection = {
 const ECHO_SKIP_LIMIT = 16 * 1024
 const OUTPUT_BUFFER_LIMIT = 32 * 1024
 
+export const VAULT_OS_PROBE_COMMAND =
+  "printf '\\033]777;'; (sw_vers 2>/dev/null || cat /etc/os-release 2>/dev/null || uname -s) | tr '\\n' '|'; printf '\\007'"
+
+function isShellPromptLine(line: string): boolean {
+  if (!line || line.length > 200) return false
+  if (/(?:password|passphrase|yes\/no|fingerprint|verification|token)\s*$/i.test(line)) {
+    return false
+  }
+  if (!/[%$#]$/.test(line)) return false
+  if (/^[%$#]$/.test(line)) return true
+  if (!/[A-Za-z]/.test(line)) return false
+  return /[A-Za-z0-9._~\]):-]\s*[%$#]$/.test(line)
+}
+
 /**
  * Watches the raw output of a freshly started ssh session. The local shell
  * echoes the typed ssh command first; that line is skipped so a username or
@@ -202,13 +216,16 @@ const OUTPUT_BUFFER_LIMIT = 32 * 1024
  */
 export function createVaultOsDetector(): {
   feed: (chunk: string) => VaultOsDetection | null
+  isPromptReady: () => boolean
 } {
   let skippingEcho = true
   let echoBuffer = ''
   let outputBuffer = ''
+  let promptReady = false
 
   return {
     feed(chunk: string): VaultOsDetection | null {
+      promptReady = false
       let data = String(chunk ?? '')
       if (!data) return null
       if (skippingEcho) {
@@ -227,9 +244,21 @@ export function createVaultOsDetector(): {
       }
       if (!data) return null
       outputBuffer = (outputBuffer + data).slice(-OUTPUT_BUFFER_LIMIT)
+      const osc = /\u001b\]777;([^\u0007\u001b]*)(?:\u0007|\u001b\\)/.exec(outputBuffer)
+      if (osc) {
+        const payload = osc[1].split('|').join('\n')
+        const parsedOsc = parseOsProbeOutput(payload)
+        if (parsedOsc) return { os: parsedOsc.os, label: parsedOsc.label }
+      }
       const parsed = parseOsProbeOutput(outputBuffer)
-      if (!parsed) return null
-      return { os: parsed.os, label: parsed.label }
+      if (parsed) return { os: parsed.os, label: parsed.label }
+      const cleaned = stripTerminalAnsi(outputBuffer)
+      const lastLine = (cleaned.split(/\r\n|\r|\n/).pop() ?? '').trimEnd()
+      promptReady = isShellPromptLine(lastLine)
+      return null
+    },
+    isPromptReady(): boolean {
+      return promptReady
     }
   }
 }

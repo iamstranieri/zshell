@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   createVaultOsDetector,
   detectOsFromText,
+  VAULT_OS_PROBE_COMMAND,
   normalizeVaultOs,
   parseOsProbeOutput,
   stripTerminalAnsi,
@@ -159,5 +160,59 @@ describe('ssh login output detector', () => {
     const remoteDetector = createVaultOsDetector()
     expect(remoteDetector.feed('~ % ssh deploy@ubuntu-prod\r\n')).toBeNull()
     expect(remoteDetector.feed('deploy@ubuntu-prod:~$ ')).toBeNull()
+  })
+})
+
+describe('interactive login probe', () => {
+  it('marks a shell prompt as ready for the OS probe', () => {
+    const detector = createVaultOsDetector()
+    expect(detector.feed('~ % ssh iamstranieri@192.168.70.10\r\n')).toBeNull()
+    expect(detector.feed('Last login: Tue Dec 15 22:40:16 2026 from 127.0.0.1\r\n')).toBeNull()
+    expect(detector.feed('iamstranieri@server ~ % ')).toBeNull()
+    expect(detector.isPromptReady()).toBe(true)
+
+    const compact = createVaultOsDetector()
+    expect(compact.feed('~ % ssh user@host\r\n')).toBeNull()
+    expect(compact.feed('MacBookAir% ')).toBeNull()
+    expect(compact.isPromptReady()).toBe(true)
+
+    const percent = createVaultOsDetector()
+    expect(percent.feed('~ % ssh user@host\r\n')).toBeNull()
+    expect(percent.feed('100%')).toBeNull()
+    expect(percent.isPromptReady()).toBe(false)
+  })
+
+  it('does not treat password or host key prompts as shell prompts', () => {
+    const detector = createVaultOsDetector()
+    expect(detector.feed('~ % ssh root@host\r\n')).toBeNull()
+    expect(detector.feed("root@host's password: ")).toBeNull()
+    expect(detector.isPromptReady()).toBe(false)
+    expect(detector.feed('Are you sure you want to continue connecting (yes/no/[fingerprint])? ')).toBeNull()
+    expect(detector.isPromptReady()).toBe(false)
+  })
+
+  it('parses the hidden OSC probe output for macOS and Linux', () => {
+    const mac = createVaultOsDetector()
+    expect(mac.feed('~ % ssh user@mac\r\n')).toBeNull()
+    expect(
+      mac.feed(
+        '\u001b]777;ProductName:\tmacOS|ProductVersion:\t26.1|BuildVersion:\t25B78|Darwin|\u0007'
+      )
+    ).toMatchObject({ os: 'macos', label: 'macOS 26.1' })
+
+    const linux = createVaultOsDetector()
+    expect(linux.feed('~ % ssh user@linux\r\n')).toBeNull()
+    expect(
+      linux.feed(
+        '\u001b]777;Linux|PRETTY_NAME="Debian GNU/Linux 12 (bookworm)"|ID=debian|\u0007'
+      )
+    ).toMatchObject({ os: 'debian', label: 'Debian GNU/Linux 12 (bookworm)' })
+  })
+
+  it('builds a probe command with an invisible OSC marker', () => {
+    expect(VAULT_OS_PROBE_COMMAND).toContain(']777;')
+    expect(VAULT_OS_PROBE_COMMAND).toContain('sw_vers')
+    expect(VAULT_OS_PROBE_COMMAND).toContain('uname -s')
+    expect(VAULT_OS_PROBE_COMMAND).toContain('/etc/os-release')
   })
 })
