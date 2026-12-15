@@ -71,7 +71,8 @@
     "prepublishOnly": "npm run typecheck && npm test && npm run build",
     "pack:check": "npm run build && npm pack --dry-run",
     "icons": "node scripts/generate-icons.mjs",
-    "package:dmg": "npm run build && node scripts/package-dmg.mjs"
+    "package:dmg": "npm run build && node scripts/package-dmg.mjs",
+    "package:brew": "node scripts/package-homebrew.mjs"
   },
   "dependencies": {
     "@electron/rebuild": "4.2.1",

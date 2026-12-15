@@ -40,6 +40,8 @@ The first launch copies `config.example.json` to:
 
 The first launch also shows a short config hint in the app. `Cmd+,` opens the file, `Cmd+Shift+,` opens the settings panel, `Cmd+Shift+F` toggles focus mode, `Cmd+Shift+P` opens the workspace switcher.
 
+`zshell` launches in the background and returns your prompt immediately. On npm installs, it builds a self-contained app at `~/Applications/ZShell.app`, so ZShell shows up in Spotlight, Launchpad and the Dock like a normal Mac app. The launcher writes app output to `~/Library/Application Support/ZShell/logs/main.log`.
+
 The version chip in the topbar opens the update panel. It shows the app version, runtime and install channel, and checks the npm registry only when you open it or press CHECK UPDATES. On npm and Homebrew installs, APPLY UPDATE writes the upgrade command into the active terminal. DMG installs open the release page.
 
 ### Direct download
@@ -65,7 +67,7 @@ brew trust iamstranieri/zshell
 brew install --cask iamstranieri/zshell/zshell
 ```
 
-Requires macOS 13 or newer on Apple Silicon. The cask installs a self-contained CLI tarball, so it does not need Node.js or Xcode Command Line Tools. The app is ad-hoc signed, so the cask clears the quarantine attribute during install.
+Requires macOS 13 or newer on Apple Silicon. The cask installs `ZShell.app` into `/Applications` and links the `zshell` CLI, so it does not need Node.js or Xcode Command Line Tools. The app is ad-hoc signed, so the cask clears the quarantine attribute during install.
 
 The npm package and the Homebrew cask install the same `zshell` command. Use one or the other; both share `~/Library/Application Support/ZShell`. The cask is arm64 only; the DMG covers both architectures and does not need Node.js. The app is ad-hoc signed, so expect a Gatekeeper prompt on first launch.
 
@@ -79,21 +81,23 @@ ZShell also checks the node-pty ABI on first launch and rebuilds it if needed, s
 
 If npm reports `EEXIST` for `/opt/homebrew/bin/zshell`, the Homebrew cask still owns the command. Remove it with `brew uninstall --cask zshell`, then reinstall the npm package.
 
-The first launch also creates a local ZShell.app wrapper for the macOS name and icon, and can take 10 to 30 seconds. Later launches are instant.
+The first launch can take 10 to 30 seconds while node-pty is checked against the runtime. Later launches are instant.
 
 ## CLI
 
 ```bash
-zshell                          # launch with the user config
+zshell                          # launch in the background with the user config
 zshell --config ./zshell.json   # explicit config file
 zshell --preset blade           # override the preset
 zshell --focus                  # terminal only, no widget grid
+zshell --foreground             # stay attached to this terminal for debugging
+zshell --status                 # show the app bundle, runtime and log paths
 zshell --doctor                 # check ZShell runtime, config, shell, node-pty, metrics
 zshell --version
 zshell --help
 ```
 
-`--doctor` prints a one-line fix for each failed check.
+By default ZShell launches detached and the prompt returns immediately. App output goes to `~/Library/Application Support/ZShell/logs/main.log`. `--foreground` keeps the launcher attached and streams output to the terminal. `--doctor` always runs in the foreground and prints a one-line fix for each failed check.
 
 While ZShell is running, the config stays live. These commands update it without restarting the app:
 
@@ -368,7 +372,7 @@ Window shortcuts: `Cmd+,` opens the config, `Cmd+Shift+,` opens settings, `Cmd+S
 
 ### Runtime identity
 
-ZShell runs on a Chromium-based desktop runtime. On first launch the CLI creates a local ZShell.app wrapper from the installed runtime, so macOS shows ZShell in the Dock and menu bar. Helper processes may still use the runtime's default name. This is a local wrapper, not a distributed or signed .app; a signed Mac release is a separate decision.
+ZShell runs on a Chromium-based desktop runtime. On npm installs, the CLI builds a self-contained `~/Applications/ZShell.app` from the installed runtime on first launch and refreshes its resources on version changes. Helper processes may still use the runtime's default name. The npm bundle is ad-hoc signed; DMG and Homebrew builds ship their own `ZShell.app` bundle.
 
 ## Development
 
@@ -394,7 +398,11 @@ zshell --doctor
 
 `npm pack` includes the built `out/` tree, the CLI launcher, presets, themes, and `config.example.json`. `@electron/rebuild` is a runtime dependency because global installs must rebuild node-pty against the ZShell runtime ABI.
 
-The Homebrew cask downloads the self-contained arm64 tarball from the GitHub release and links the `zshell` launcher. It does not use npm at install time. The cask lives in `iamstranieri/homebrew-zshell`.
+The Homebrew cask downloads the self-contained arm64 tarball from the GitHub release, installs `ZShell.app` into `/Applications` and links the `zshell` launcher. It does not use npm at install time. The cask lives in `iamstranieri/homebrew-zshell`. Build the release tarball after packaging the arm64 app:
+
+```bash
+npm run package:brew
+```
 
 The DMGs are built with `@electron/packager` and `hdiutil`:
 

@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import fs from 'node:fs'
+import path from 'node:path'
 import type { UpdateChannel, UpdateInfo } from '../shared/types'
 import { isNewerVersion, updateCommand } from '../shared/update'
 import { httpGet } from './integrations'
@@ -14,7 +15,14 @@ function detectChannel(): UpdateChannel {
   if (!app.isPackaged) return 'dev'
 
   const executable = process.execPath
-  if (executable.includes('/Application Support/ZShell/runtime/')) return 'npm'
+  const home = process.env.HOME || app.getPath('home')
+  const userApp = path.join(home, 'Applications', 'ZShell.app')
+  if (
+    executable.includes('/Application Support/ZShell/runtime/') ||
+    executable.startsWith(`${userApp}${path.sep}`)
+  ) {
+    return 'npm'
+  }
   if (
     executable.includes('/Caskroom/') ||
     fs.existsSync('/opt/homebrew/Caskroom/zshell') ||

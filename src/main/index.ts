@@ -106,12 +106,20 @@ if (!doctorMode && !app.requestSingleInstanceLock()) {
   process.exit(0)
 }
 
+let mainWindow: BrowserWindow | null = null
+
+function focusMainWindow(): void {
+  const windows = BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed())
+  const target =
+    mainWindow && !mainWindow.isDestroyed() ? mainWindow : windows[0]
+  if (!target) return
+  if (target.isMinimized()) target.restore()
+  if (!target.isVisible()) target.show()
+  target.focus()
+}
+
 app.on('second-instance', () => {
-  const window = BrowserWindow.getAllWindows()[0]
-  if (!window) return
-  if (window.isMinimized()) window.restore()
-  window.show()
-  window.focus()
+  focusMainWindow()
 })
 
 function broadcastConfig(payload: ReturnType<typeof getConfigPayload>): void {
@@ -155,6 +163,8 @@ function createWindow(detached?: string): BrowserWindow {
     }
   })
 
+  if (!detached) mainWindow = window
+
   const wcId = window.webContents.id
   const devUrl = process.env.ELECTRON_RENDERER_URL
   const query = new URLSearchParams()
@@ -181,6 +191,7 @@ function createWindow(detached?: string): BrowserWindow {
   window.on('minimize', () => setWindowVisible(wcId, false))
 
   window.on('closed', () => {
+    if (mainWindow === window) mainWindow = null
     removeWindow(wcId)
     disposeForWindow(wcId)
   })
@@ -456,7 +467,11 @@ void app.whenReady().then(async () => {
   powerMonitor.on('unlock-screen', () => setSuspended(false))
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow()
+      return
+    }
+    focusMainWindow()
   })
 
   app.on('before-quit', () => {

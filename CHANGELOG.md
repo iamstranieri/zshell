@@ -2,6 +2,21 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [Unreleased]
+
+### Changed
+
+- `zshell` now launches in the background and returns the terminal prompt immediately. Logs go to `~/Library/Application Support/ZShell/logs/main.log`, `zshell --foreground` keeps the launcher attached for debugging, and `zshell --status` reports the app bundle, runtime and log paths.
+- npm installs now build a self-contained `~/Applications/ZShell.app` with app resources and runtime dependencies instead of a wrapper under Application Support. The old wrapper is removed on the next launch.
+- Version updates refresh only the app resources, Info.plist version and bundle signature when the Electron runtime is unchanged.
+- The update panel detects npm installs from `~/Applications/ZShell.app`.
+- Homebrew packaging (`npm run package:brew`) builds the arm64 tarball with the installed app and a detached CLI launcher.
+
+### Fixed
+
+- A second `zshell` launch focuses the existing main window and exits without keeping a terminal attached.
+- Clicking the Dock icon or reactivating ZShell restores and focuses the existing main window.
+
 ## [0.5.0] - 2026-12-15
 
 ### Added
