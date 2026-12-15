@@ -212,6 +212,11 @@ export type PtyCreateOptions = {
   shellIntegration?: boolean
 }
 
+export type PtyRemoteInfo = {
+  program: string
+  label: string
+}
+
 export type PtySession = {
   id: string
   pid: number
@@ -419,6 +424,7 @@ export type VaultHost = {
   os?: VaultOs | null
   osLabel?: string
   osDetectedAt?: number
+  hasPassword?: boolean
 }
 
 export type VaultSnippet = {
@@ -478,6 +484,8 @@ export type VaultHostInput = {
   keyId?: string
   group?: string
   notes?: string
+  password?: string
+  clearPassword?: boolean
 }
 
 export type VaultHostOsInput = {
@@ -553,6 +561,7 @@ export type ZShellApi = {
     onExit: (callback: (event: PtyExitEvent) => void) => Unsubscribe
     onCwd: (callback: (event: PtyCwdEvent) => void) => Unsubscribe
     isRemote: (id: string) => Promise<boolean>
+    remoteInfo: (id: string) => Promise<PtyRemoteInfo | null>
   }
   metrics: {
     subscribe: (id: string, domain: Domain, interval: number) => void
@@ -592,6 +601,7 @@ export type ZShellApi = {
     get: () => Promise<VaultPayload>
     saveHost: (input: VaultHostInput) => Promise<VaultResult>
     setHostOs: (input: VaultHostOsInput) => Promise<VaultResult>
+    armPassword: (hostId: string, sessionId: string) => Promise<boolean>
     deleteHost: (id: string) => Promise<VaultResult>
     saveSnippet: (input: VaultSnippetInput) => Promise<VaultResult>
     deleteSnippet: (id: string) => Promise<VaultResult>

@@ -49,11 +49,13 @@ import {
   unsubscribe as unsubscribeMetric
 } from './sampler'
 import {
+  armPtyPassword,
   createPty,
   disposeAll,
   disposeForWindow,
   disposePty,
   ptyIsRemote,
+  ptyRemoteInfo,
   resizePty,
   writePty
 } from './pty'
@@ -80,6 +82,7 @@ import {
   deleteKey,
   deleteSnippet,
   generateKey,
+  getHostPassword,
   getVaultPayload,
   importKey,
   importKeyText,
@@ -322,6 +325,9 @@ function registerIpc(): void {
   )
   ipcMain.on(CH.ptyDispose, (_event, id: string) => disposePty(id))
   ipcMain.handle(CH.ptyRemote, (_event, id: string) => ptyIsRemote(String(id ?? '')))
+  ipcMain.handle(CH.ptyRemoteInfo, (_event, id: string) =>
+    ptyRemoteInfo(String(id ?? ''))
+  )
 
   ipcMain.on(
     CH.metricsSubscribe,
@@ -416,6 +422,14 @@ function registerIpc(): void {
   )
   ipcMain.handle(CH.vaultSetHostOs, (_event, input: VaultHostOsInput) =>
     vaultCall(() => setHostOs(input))
+  )
+  ipcMain.handle(
+    CH.vaultArmPassword,
+    (_event, hostId: string, sessionId: string) => {
+      const password = getHostPassword(String(hostId ?? ''))
+      if (!password) return false
+      return armPtyPassword(String(sessionId ?? ''), password)
+    }
   )
   ipcMain.handle(CH.vaultDeleteHost, (_event, id: string) =>
     vaultCall(() => deleteHost(String(id ?? '')))

@@ -4030,6 +4030,34 @@ select.settings-input option:disabled {
   grid-column: 1 / -1;
 }
 
+.vault-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--dim);
+  font-size: calc(12px * var(--font-scale));
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  user-select: none;
+}
+
+.vault-check.is-wide {
+  grid-column: 1 / -1;
+}
+
+.vault-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.vault-check input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .vault-label {
   font-size: calc(12px * var(--font-scale));
   letter-spacing: 0.08em;

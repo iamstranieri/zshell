@@ -10,12 +10,13 @@ import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { WebglAddon } from '@xterm/addon-webgl'
 import { WebLinksAddon } from '@xterm/addon-web-links'
-import type { TerminalSettings } from '../../shared/types'
+import type { PtyRemoteInfo, TerminalSettings } from '../../shared/types'
 import { useTheme, xtermTheme } from '../theme'
 import { CornerTicks } from '../components/frame'
 import { cx } from '../components/ui'
 import {
   clearActiveTerminalSession,
+  registerTabLabelSetter,
   registerTabOpener,
   publishTerminalOutput,
   registerWriter,
@@ -31,6 +32,8 @@ type Tab = {
   title: string
   cwd: string
   startCwd?: string
+  remoteLabel?: string
+  remoteSource?: 'vault' | 'process'
 }
 
 let tabCounter = 0
@@ -38,6 +41,12 @@ let tabCounter = 0
 function nextTab(): Tab {
   tabCounter += 1
   return { id: `tab-${tabCounter}`, title: 'zsh', cwd: '' }
+}
+
+function tabTitle(cwd: string, remoteLabel: string | undefined, home: string): string {
+  if (remoteLabel) return remoteLabel
+  if (!cwd) return 'zsh'
+  return cwd === home ? '~' : baseName(cwd) || 'zsh'
 }
 
 export function TerminalCard({
@@ -66,6 +75,30 @@ export function TerminalCard({
     })
   }, [openTab])
 
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
+  const homeRef = useRef(home)
+  homeRef.current = home
+
+  useEffect(() => {
+    return registerTabLabelSetter((label) => {
+      const targetId = activeIdRef.current
+      setTabs((previous) =>
+        previous.map((tab) =>
+          tab.id === targetId
+            ? {
+                ...tab,
+                remoteLabel: label ?? undefined,
+                remoteSource: label ? 'vault' : undefined,
+                title: tabTitle(tab.cwd, label ?? undefined, homeRef.current)
+              }
+            : tab
+        )
+      )
+      return true
+    })
+  }, [])
+
   const closeTab = useCallback(
     (id: string) => {
       if (tabs.length <= 1) return
@@ -87,7 +120,7 @@ export function TerminalCard({
             ? {
                 ...tab,
                 cwd,
-                title: cwd === home ? '~' : baseName(cwd) || 'zsh'
+                title: tabTitle(cwd, tab.remoteLabel, home)
               }
             : tab
         )
@@ -95,6 +128,38 @@ export function TerminalCard({
       if (id === activeId) setActiveCwd(cwd)
     },
     [activeId, home]
+  )
+
+  const updateRemote = useCallback(
+    (id: string, info: PtyRemoteInfo | null) => {
+      setTabs((previous) => {
+        let changed = false
+        const next = previous.map((tab) => {
+          if (tab.id !== id) return tab
+          if (info) {
+            if (tab.remoteSource === 'vault' && tab.remoteLabel) return tab
+            if (tab.remoteSource === 'process' && tab.remoteLabel === info.label) return tab
+            changed = true
+            return {
+              ...tab,
+              remoteLabel: info.label,
+              remoteSource: 'process' as const,
+              title: tabTitle(tab.cwd, info.label, home)
+            }
+          }
+          if (!tab.remoteLabel) return tab
+          changed = true
+          return {
+            ...tab,
+            remoteLabel: undefined,
+            remoteSource: undefined,
+            title: tabTitle(tab.cwd, undefined, home)
+          }
+        })
+        return changed ? next : previous
+      })
+    },
+    [home]
   )
 
   const activeTab = tabs.find((tab) => tab.id === activeId)
@@ -116,6 +181,7 @@ export function TerminalCard({
               tabIndex={0}
               aria-selected={tab.id === activeId}
               className={cx('term-tab', tab.id === activeId && 'is-active')}
+              title={tab.remoteLabel ? `SSH: ${tab.remoteLabel}` : tab.cwd || tab.title}
               onClick={() => setActiveId(tab.id)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') setActiveId(tab.id)
@@ -156,6 +222,7 @@ export function TerminalCard({
             config={config}
             fontSize={fontSize}
             onCwd={updateCwd}
+            onRemote={updateRemote}
             onNewTab={openTab}
             onCloseTab={closeTab}
             onActivate={() => setActiveId(tab.id)}
@@ -173,6 +240,7 @@ function TerminalPane({
   config,
   fontSize,
   onCwd,
+  onRemote,
   onNewTab,
   onCloseTab,
   onActivate
@@ -183,6 +251,7 @@ function TerminalPane({
   config: TerminalSettings
   fontSize: number
   onCwd: (id: string, cwd: string) => void
+  onRemote: (id: string, info: PtyRemoteInfo | null) => void
   onNewTab: () => void
   onCloseTab: (id: string) => void
   onActivate: () => void
@@ -198,8 +267,9 @@ function TerminalPane({
   const [error, setError] = useState<string | null>(null)
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
 
-  const callbacksRef = useRef({ onCwd, onNewTab, onCloseTab })
-  callbacksRef.current = { onCwd, onNewTab, onCloseTab }
+  const callbacksRef = useRef({ onCwd, onRemote, onNewTab, onCloseTab })
+  callbacksRef.current = { onCwd, onRemote, onNewTab, onCloseTab }
+  const scheduleRemoteRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const container = containerRef.current
@@ -264,6 +334,37 @@ function TerminalPane({
 
     let disposed = false
     const early = new Map<string, string>()
+    const remoteTimers = new Set<number>()
+    let remoteSeq = 0
+
+    const checkRemote = (): void => {
+      const session = sessionRef.current
+      if (!session || disposed || !activeRef.current) return
+      const seq = ++remoteSeq
+      void window.zshell.pty
+        .remoteInfo(session)
+        .then((info) => {
+          if (disposed || seq !== remoteSeq || sessionRef.current !== session) return
+          callbacksRef.current.onRemote(tabId, info)
+        })
+        .catch(() => undefined)
+    }
+
+    const scheduleRemoteCheck = (): void => {
+      if (disposed || !activeRef.current) return
+      for (const timer of remoteTimers) {
+        window.clearTimeout(timer)
+        remoteTimers.delete(timer)
+      }
+      for (const delay of [350, 1100]) {
+        const timer = window.setTimeout(() => {
+          remoteTimers.delete(timer)
+          checkRemote()
+        }, delay)
+        remoteTimers.add(timer)
+      }
+    }
+    scheduleRemoteRef.current = scheduleRemoteCheck
 
     const dataOff = window.zshell.pty.onData((event) => {
       if (event.id === sessionRef.current) {
@@ -291,6 +392,9 @@ function TerminalPane({
       playKey()
       if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
       else pendingRef.current.push(data)
+      if (data.includes('\r') || data.includes('\n') || data === '\x03' || data === '\x04') {
+        scheduleRemoteCheck()
+      }
     })
 
     const resizeDisposable = term.onResize(({ cols, rows }) => {
@@ -375,6 +479,9 @@ function TerminalPane({
 
     return () => {
       disposed = true
+      for (const timer of remoteTimers) window.clearTimeout(timer)
+      remoteTimers.clear()
+      scheduleRemoteRef.current = null
       dataOff()
       exitOff()
       cwdOff()
@@ -429,9 +536,11 @@ function TerminalPane({
       termRef.current?.focus()
     })
 
+    scheduleRemoteRef.current?.()
     const write = (data: string): void => {
       if (sessionRef.current) window.zshell.pty.input(sessionRef.current, data)
       else pendingRef.current.push(data)
+      if (data.includes('\r') || data.includes('\n')) scheduleRemoteRef.current?.()
     }
     const unregisterWriter = registerWriter(write, () => termRef.current?.clear())
     return () => {

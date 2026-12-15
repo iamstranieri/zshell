@@ -59,6 +59,13 @@ type CachedKeyMeta = {
   meta: KeyMeta | null
 }
 
+type VaultSecrets = {
+  version: number
+  passwords: Record<string, string>
+}
+
+const MAX_PASSWORD_LENGTH = 1024
+
 const discoveredMetaCache = new Map<string, CachedKeyMeta>()
 
 function vaultDir(): string {
@@ -67,6 +74,80 @@ function vaultDir(): string {
 
 function vaultFile(): string {
   return path.join(vaultDir(), 'vault.json')
+}
+
+function secretsFile(): string {
+  return path.join(vaultDir(), 'secrets.json')
+}
+
+function readSecrets(): VaultSecrets {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(secretsFile(), 'utf8')) as Record<
+      string,
+      unknown
+    > | null
+    const raw =
+      parsed && typeof parsed === 'object' && parsed.passwords && typeof parsed.passwords === 'object'
+        ? (parsed.passwords as Record<string, unknown>)
+        : {}
+    const passwords: Record<string, string> = {}
+    for (const [id, value] of Object.entries(raw)) {
+      if (typeof value === 'string' && value && value.length <= MAX_PASSWORD_LENGTH) {
+        passwords[id] = value
+      }
+    }
+    return { version: 1, passwords }
+  } catch {
+    return { version: 1, passwords: {} }
+  }
+}
+
+function writeSecrets(data: VaultSecrets): void {
+  const dir = vaultDir()
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
+  try {
+    fs.chmodSync(dir, 0o700)
+  } catch {
+    // Best effort on directories we do not own.
+  }
+  const file = secretsFile()
+  const tmp = `${file}.tmp`
+  const body = `${JSON.stringify({ ...data, version: 1 }, null, 2)}\n`
+  fs.writeFileSync(tmp, body, { mode: 0o600 })
+  fs.chmodSync(tmp, 0o600)
+  fs.renameSync(tmp, file)
+  try {
+    fs.chmodSync(file, 0o600)
+  } catch {
+    // Best effort.
+  }
+}
+
+function setHostPasswordSecret(hostId: string, password: string): void {
+  if (!hostId) return
+  const secrets = readSecrets()
+  if (!password) {
+    if (!(hostId in secrets.passwords)) return
+    delete secrets.passwords[hostId]
+  } else {
+    if (secrets.passwords[hostId] === password) return
+    secrets.passwords[hostId] = password
+  }
+  writeSecrets(secrets)
+}
+
+function deleteHostPasswordSecret(hostId: string): void {
+  if (!hostId) return
+  const secrets = readSecrets()
+  if (!(hostId in secrets.passwords)) return
+  delete secrets.passwords[hostId]
+  writeSecrets(secrets)
+}
+
+export function getHostPassword(hostId: string): string {
+  const id = String(hostId ?? '').trim()
+  if (!id) return ''
+  return readSecrets().passwords[id] ?? ''
 }
 
 function keysDir(): string {
@@ -439,8 +520,13 @@ function readKnownHosts(): KnownHostEntry[] {
 export async function getVaultPayload(): Promise<VaultPayload> {
   const vault = readVault()
   const keys = await listAllKeys(vault)
+  const secrets = readSecrets()
+  const hosts = vault.hosts.map((host) => ({
+    ...host,
+    hasPassword: Boolean(secrets.passwords[host.id])
+  }))
   return {
-    vault,
+    vault: { ...vault, hosts },
     keys,
     knownHosts: readKnownHosts(),
     paths: {
@@ -479,6 +565,10 @@ export async function saveHost(input: VaultHostInput): Promise<VaultResult> {
   const group = String(input?.group ?? '').trim().slice(0, 40)
   const notes = String(input?.notes ?? '').trim().slice(0, 400)
   const keyId = String(input?.keyId ?? '').trim()
+  const password =
+    typeof input?.password === 'string' ? input.password.slice(0, MAX_PASSWORD_LENGTH + 1) : ''
+  if (password.length > MAX_PASSWORD_LENGTH) return failure('PASSWORD TOO LONG')
+  const clearPassword = input?.clearPassword === true
 
   const vault = readVault()
   if (keyId) {
@@ -517,6 +607,12 @@ export async function saveHost(input: VaultHostInput): Promise<VaultResult> {
   if (existingIndex >= 0) hosts[existingIndex] = nextHost
   else hosts.push(nextHost)
   writeVault({ ...vault, hosts })
+  try {
+    if (clearPassword) setHostPasswordSecret(nextHost.id, '')
+    else if (password) setHostPasswordSecret(nextHost.id, password)
+  } catch {
+    return failure('CANNOT STORE PASSWORD')
+  }
   return success({
     id: nextHost.id,
     info: existingIndex >= 0 ? 'HOST UPDATED' : 'HOST SAVED'
@@ -551,6 +647,11 @@ export async function deleteHost(id: string): Promise<VaultResult> {
   const vault = readVault()
   if (!vault.hosts.some((entry) => entry.id === id)) return failure('HOST NOT FOUND')
   writeVault({ ...vault, hosts: vault.hosts.filter((entry) => entry.id !== id) })
+  try {
+    deleteHostPasswordSecret(id)
+  } catch {
+    // Host removal still succeeds if the secret file cannot be rewritten.
+  }
   return success({ info: 'HOST DELETED' })
 }
 

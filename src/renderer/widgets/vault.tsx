@@ -28,7 +28,12 @@ import {
   validHostname,
   validUser
 } from '../../shared/vault'
-import { getActiveTerminalSession, runInTerminal, useTerminalKnown } from '../terminal'
+import {
+  getActiveTerminalSession,
+  runInTerminal,
+  setActiveTabLabel,
+  useTerminalKnown
+} from '../terminal'
 import { watchVaultHostLogin } from '../vault-os-watch'
 import { VaultOsIcon } from '../components/vault-os-icon'
 import { vaultOsLabel } from '../../shared/vault-os'
@@ -117,7 +122,9 @@ function hostSummary(host: VaultHost, key?: VaultKey): string {
   const target = host.user ? `${host.user}@${host.host}` : host.host
   const port = host.port && host.port !== 22 ? `:${host.port}` : ''
   const group = host.group ? `[${host.group}] ` : ''
-  return `${group}ssh ${target}${port}${key ? ` [${key.label}]` : ''}`
+  return `${group}ssh ${target}${port}${key ? ` [${key.label}]` : ''}${
+    host.hasPassword ? ' [password]' : ''
+  }`
 }
 
 function VaultIcon({ name }: { name: VaultTab }): ReactElement {
@@ -311,14 +318,27 @@ export function VaultWidget({ options }: WidgetProps): ReactElement {
   const connectHost = (host: VaultHost): void => {
     const key = keyById.get(host.keyId) ?? null
     const command = buildSshCommand(host, key)
-    const stopWatching = host.os
-      ? null
-      : watchVaultHostLogin({ hostId: host.id, sessionId: getActiveTerminalSession() })
-    if (runInTerminal(command)) {
-      notify(`CONNECTING ${host.label || host.host}`, 'ok')
+    const label = host.label || host.host
+    const sessionId = getActiveTerminalSession()
+    const start = (): void => {
+      const stopWatching = host.os
+        ? null
+        : watchVaultHostLogin({ hostId: host.id, sessionId })
+      if (runInTerminal(command)) {
+        setActiveTabLabel(label)
+        notify(`CONNECTING ${label}`, 'ok')
+      } else {
+        stopWatching?.()
+        notify('NO ACTIVE TERMINAL', 'warn')
+      }
+    }
+    if (host.hasPassword && sessionId) {
+      void window.zshell.vault
+        .armPassword(host.id, sessionId)
+        .then(() => start())
+        .catch(() => start())
     } else {
-      stopWatching?.()
-      notify('NO ACTIVE TERMINAL', 'warn')
+      start()
     }
   }
 
@@ -1070,6 +1090,8 @@ function HostForm({
   const [user, setUser] = useState(host?.user ?? '')
   const [port, setPort] = useState(String(host?.port ?? 22))
   const [keyId, setKeyId] = useState(host?.keyId ?? '')
+  const [password, setPassword] = useState('')
+  const [clearPassword, setClearPassword] = useState(false)
   const [group, setGroup] = useState(host?.group ?? '')
   const [notes, setNotes] = useState(host?.notes ?? '')
   const [error, setError] = useState('')
@@ -1104,6 +1126,8 @@ function HostForm({
       user: trimmedUser,
       port: portNumber,
       keyId,
+      password: password || undefined,
+      clearPassword: clearPassword && !password ? true : undefined,
       group: group.trim(),
       notes: notes.trim()
     })
@@ -1186,6 +1210,37 @@ function HostForm({
             {keyMissing ? <option value={keyId}>Missing key ({keyId})</option> : null}
           </select>
         </label>
+        <label className="vault-field is-wide">
+          <span className="vault-label">Password</span>
+          <input
+            className="vault-input"
+            type="password"
+            value={password}
+            autoComplete="new-password"
+            spellCheck={false}
+            maxLength={1024}
+            placeholder={
+              host?.hasPassword
+                ? 'Saved password (leave blank to keep)'
+                : 'Optional password for SSH login'
+            }
+            onChange={(event) => {
+              setPassword(event.target.value)
+              if (event.target.value) setClearPassword(false)
+            }}
+          />
+        </label>
+        {host?.hasPassword ? (
+          <label className="vault-check is-wide">
+            <input
+              type="checkbox"
+              checked={clearPassword}
+              disabled={password.length > 0}
+              onChange={(event) => setClearPassword(event.target.checked)}
+            />
+            <span>Remove saved password</span>
+          </label>
+        ) : null}
         <label className="vault-field is-wide">
           <span className="vault-label">Notes</span>
           <input

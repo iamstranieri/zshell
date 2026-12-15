@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.8.2.tgz
+npm install -g ./11metrics-zshell-0.8.3.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.8.2 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.2):
+DMG builds are attached to the [v0.8.3 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.3):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.2/ZShell-0.8.2-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.2/ZShell-0.8.2-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.3/ZShell-0.8.3-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.3/ZShell-0.8.3-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -325,11 +325,11 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 }
 ```
 
-- **Hosts** store a label, hostname, user, port, optional key and notes. Double-click a host (or press `CONNECT`) to write `ssh [-p port] [-i key] [-o IdentitiesOnly=yes] user@host` into the active terminal tab. `IMPORT CONFIG` adds the concrete `Host` blocks from `~/.ssh/config`; aliases stay as the destination so `ProxyCommand`, `ProxyJump` and other config rules still apply.
+- **Hosts** store a label, hostname, user, port, optional key, optional password and notes. Double-click a host (or press `CONNECT`) to write `ssh [-p port] [-i key] [-o IdentitiesOnly=yes] user@host` into the active terminal tab. When a saved password exists, ZShell supplies it once when the foreground SSH client reaches its password prompt; the password is never echoed or passed on the command line. The form shows a masked Password field when editing, and `Remove saved password` clears it. `IMPORT CONFIG` adds the concrete `Host` blocks from `~/.ssh/config`; aliases stay as the destination so `ProxyCommand`, `ProxyJump` and other config rules still apply.
 - **Keys** lists private keys found in `~/.ssh` (referenced in place, read-only) plus keys added or generated in the vault. Stored keys live in `~/Library/Application Support/ZShell/vault/keys/` with `0600` permissions. `+ ADD KEY` opens a form to paste an existing private key (and optional public key) or choose a key file from disk. `+ NEW KEY` creates ED25519 or RSA pairs, optionally with a passphrase; passphrases are passed to `ssh-keygen` and never stored. `COPY PUB` copies the public key line.
 - **Snippets** save commands. Double-click (or press `RUN`) sends the command to the active terminal; `COPY` puts it on the clipboard.
 - **Known Hosts** groups `~/.ssh/known_hosts` by host with SHA256 fingerprints. `SCAN` runs `ssh-keyscan` for a host or `host:port` and appends the keys. `REMOVE` deletes every key line for that host and keeps a `known_hosts.old` backup.
-- Vault data is stored in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, separate from `config.json`. Private key contents are never stored in the config or returned in vault payloads; a pasted key travels once from the form to the main process and is written with `0600` permissions.
+- Vault data is stored in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, separate from `config.json`. Host passwords live in `~/Library/Application Support/ZShell/vault/secrets.json` with `0600` permissions and stay in the main process; vault payloads expose only a `hasPassword` flag. Private key contents are never stored in the config or returned in vault payloads; a pasted key travels once from the form to the main process and is written with `0600` permissions.
 
 `serial` is a local serial console widget with Termius-style connection settings.
 
@@ -364,7 +364,7 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 ## Terminal
 
 - Real `/bin/zsh -l` through node-pty, rendered by xterm.js with WebGL and a canvas fallback.
-- Tabs with `Cmd+T` and `Cmd+W`. The last tab stays open.
+- Tabs with `Cmd+T` and `Cmd+W`. The last tab stays open. SSH tabs are labelled with the vault host label when connected from the vault, or with the target (`user@host`) for manual `ssh`, `mosh`, `sftp` or `telnet` sessions; the label returns to the local folder when the remote client exits.
 - `Cmd+K` clears the scrollback. `Cmd+C` copies a selection. `Cmd+V` pastes with bracketed paste.
 - `Cmd+Plus` and `Cmd+Minus` change the terminal font size. `Cmd+0` resets it.
 - Drag a file onto the terminal to paste its quoted path.
@@ -381,7 +381,7 @@ Window shortcuts: `Cmd+,` opens the config, `Cmd+Shift+,` opens settings, `Cmd+S
 - Outbound HTTP only happens for widgets you configure (weather, probes, calendar, ticker, cloud, Home Assistant) and for the version panel when you open it or press CHECK UPDATES. The check reads the npm registry for `@11metrics/zshell` and sends nothing else.
 - Update commands are written into the active terminal only after you press APPLY UPDATE and confirm. ZShell does not install anything by itself.
 - API tokens are read from environment variables named by `tokenRef`. They are never stored in the config.
-- `vault` stores host, snippet and key metadata in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions and copies imported or generated keys into `vault/keys/` with `0600`. Keys in `~/.ssh` are referenced in place. Removals and scans update `~/.ssh/known_hosts` and keep a `known_hosts.old` backup. Private key material is never sent to the renderer.
+- `vault` stores host, snippet and key metadata in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, host passwords in `vault/secrets.json` with `0600`, and copies imported or generated keys into `vault/keys/` with `0600`. Keys in `~/.ssh` are referenced in place. Removals and scans update `~/.ssh/known_hosts` and keep a `known_hosts.old` backup. Private key material and passwords are never sent to the renderer; passwords are written only to a foreground SSH client when its password prompt appears.
 - `serial` opens only `/dev/cu.*`, `/dev/tty.*` or `/dev/ttys*` character devices selected in the widget, configures them locally with `/bin/stty`, and exchanges data directly with that device. No serial data is sent over the network or written to the config.
 - `exec`, `launcher`, `git`, `docker`, `kubernetes`, and `tailscale` run local CLI commands from your config. Treat the config file as code.
 - The app spawns your login shell. Do not install it into an environment where that is not intended.

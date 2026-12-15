@@ -12,6 +12,8 @@ let clearer: (() => void) | null = null
 let writerToken = 0
 let tabOpener: ((cwd?: string) => boolean) | null = null
 let tabOpenerToken = 0
+let tabLabelSetter: ((label: string | null) => boolean) | null = null
+let tabLabelToken = 0
 let activeSessionId: string | null = null
 const listeners = new Set<() => void>()
 const outputListeners = new Set<(sessionId: string, data: string) => void>()
@@ -61,6 +63,21 @@ export function registerTabOpener(opener: (cwd?: string) => boolean): () => void
 export function openTerminalTab(cwd?: string): boolean {
   if (!tabOpener) return false
   return tabOpener(cwd)
+}
+
+export function registerTabLabelSetter(
+  setter: (label: string | null) => boolean
+): () => void {
+  const token = ++tabLabelToken
+  tabLabelSetter = setter
+  return () => {
+    if (tabLabelToken === token) tabLabelSetter = null
+  }
+}
+
+export function setActiveTabLabel(label: string | null): boolean {
+  if (!tabLabelSetter) return false
+  return tabLabelSetter(label)
 }
 
 export function setActiveTerminalSession(id: string | null): void {

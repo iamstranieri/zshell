@@ -2,6 +2,15 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.8.3] - 2026-12-16
+
+### Added
+
+- SSH Vault hosts now support an optional password field in the New Host and Edit Host forms. Saved passwords are stored in `~/Library/Application Support/ZShell/vault/secrets.json` with `0600` permissions, never returned in vault payloads (only a `hasPassword` flag is exposed), and shown as `[password]` in the host meta line.
+- Connecting to a host with a saved password arms a one-shot password responder in the main process for the active terminal session. When the foreground SSH client prints a password prompt, ZShell writes the saved password into the PTY once, with terminal echo already disabled by SSH. The password never appears on the command line, in scrollback, or in logs. If the saved password is rejected, ZShell leaves further prompts to the user rather than retrying.
+- Editing a host with a saved password shows a masked Password field with a `Saved password (leave blank to keep)` placeholder and a `Remove saved password` checkbox. Entering a new password replaces the saved one; deleting a host removes its stored password.
+- Terminal tabs now show an SSH label while a remote client is active. Vault connections use the host label; manual `ssh`, `mosh-client`, `sftp`, `ftp` and `telnet` sessions use the target (`user@host`) parsed from the foreground remote process. The label reverts to the local folder when the remote client exits.
+
 ## [0.8.2] - 2026-12-15
 
 ### Added

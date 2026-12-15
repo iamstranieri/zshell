@@ -87,7 +87,8 @@ const api: ZShellApi = {
     onData: (callback: (event: PtyDataEvent) => void) => on<PtyDataEvent>(CH.ptyData, callback),
     onExit: (callback: (event: PtyExitEvent) => void) => on<PtyExitEvent>(CH.ptyExit, callback),
     onCwd: (callback: (event: PtyCwdEvent) => void) => on<PtyCwdEvent>(CH.ptyCwd, callback),
-    isRemote: (id: string) => ipcRenderer.invoke(CH.ptyRemote, id)
+    isRemote: (id: string) => ipcRenderer.invoke(CH.ptyRemote, id),
+    remoteInfo: (id: string) => ipcRenderer.invoke(CH.ptyRemoteInfo, id)
   },
   metrics: {
     subscribe: (id: string, domain: Domain, interval: number) =>
@@ -136,6 +137,8 @@ const api: ZShellApi = {
     saveHost: (input: VaultHostInput) => ipcRenderer.invoke(CH.vaultSaveHost, input),
     setHostOs: (input: VaultHostOsInput) =>
       ipcRenderer.invoke(CH.vaultSetHostOs, input),
+    armPassword: (hostId: string, sessionId: string) =>
+      ipcRenderer.invoke(CH.vaultArmPassword, hostId, sessionId),
     deleteHost: (id: string) => ipcRenderer.invoke(CH.vaultDeleteHost, id),
     saveSnippet: (input: VaultSnippetInput) =>
       ipcRenderer.invoke(CH.vaultSaveSnippet, input),

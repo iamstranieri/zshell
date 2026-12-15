@@ -6,8 +6,9 @@ import os from 'node:os'
 import path from 'node:path'
 import * as pty from 'node-pty'
 import type { IPty } from 'node-pty'
-import type { PtyCreateOptions, PtySession } from '../shared/types'
+import type { PtyCreateOptions, PtyRemoteInfo, PtySession } from '../shared/types'
 import { CH } from '../shared/channels'
+import { parseRemoteLabel, REMOTE_PROGRAMS } from '../shared/remote-label'
 
 type Session = {
   id: string
@@ -18,14 +19,139 @@ type Session = {
   lastCwdAt: number
 }
 
+type ProcInfo = {
+  pid: number
+  ppid: number
+  pgid: number
+  tpgid: number
+  comm: string
+  args: string
+}
+
+type PasswordArm = {
+  password: string
+  tail: string
+  pending: boolean
+  timer: ReturnType<typeof setTimeout>
+}
+
 const sessions = new Map<string, Session>()
+const passwordArms = new Map<string, PasswordArm>()
 const execFileAsync = promisify(execFile)
-const REMOTE_PROGRAMS = new Set(['ssh', 'autossh', 'mosh-client', 'sftp', 'ftp', 'telnet'])
+const PASSWORD_ARM_MS = 180_000
+const PASSWORD_PROMPT_RE =
+  /(?:password|passwort|mot de passe|contrase(?:ñ|n)a|wachtwoord|senha)\s*:\s*$/i
+const NON_PASSWORD_PROMPT_RE =
+  /(?:one[- ]time|otp|verification|token|new password|retype|repeat|current password)\b/i
 let counter = 0
 
 function send(wcId: number, channel: string, payload: unknown): void {
   const target = webContents.fromId(wcId)
   if (target && !target.isDestroyed()) target.send(channel, payload)
+}
+
+function stripAnsi(text: string): string {
+  return String(text ?? '')
+    .replace(/\u001b\][^\u0007]*(?:\u0007|\u001b\\)/g, '')
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/\u001b[@-_]/g, '')
+}
+
+function clearPasswordArm(id: string, arm?: PasswordArm): void {
+  const current = passwordArms.get(id)
+  if (!current) return
+  if (arm && current !== arm) return
+  clearTimeout(current.timer)
+  passwordArms.delete(id)
+}
+
+function maybeAnswerPassword(id: string, data: string): void {
+  const arm = passwordArms.get(id)
+  if (!arm || arm.pending) return
+  arm.tail = `${arm.tail}${stripAnsi(data)}`.slice(-600)
+  const lines = arm.tail.split(/\r\n|\r|\n/)
+  const last = (lines[lines.length - 1] ?? '').replace(/[ \t]+$/, '')
+  if (!last || !PASSWORD_PROMPT_RE.test(last) || NON_PASSWORD_PROMPT_RE.test(last)) return
+  arm.pending = true
+  const session = sessions.get(id)
+  if (!session) {
+    clearPasswordArm(id, arm)
+    return
+  }
+  void findForegroundRemote(session)
+    .then((proc) => {
+      if (passwordArms.get(id) !== arm) return
+      const current = sessions.get(id)
+      if (!current || !proc || !REMOTE_PROGRAMS.has(proc.comm)) {
+        arm.pending = false
+        arm.tail = ''
+        return
+      }
+      clearPasswordArm(id, arm)
+      current.pty.write(`${arm.password}\r`)
+    })
+    .catch(() => {
+      if (passwordArms.get(id) === arm) {
+        arm.pending = false
+        arm.tail = ''
+      }
+    })
+}
+
+async function listProcesses(): Promise<{
+  procs: Map<number, ProcInfo>
+  children: Map<number, number[]>
+} | null> {
+  try {
+    const { stdout } = await execFileAsync(
+      '/bin/ps',
+      ['-ax', '-o', 'pid=,ppid=,pgid=,tpgid=,ucomm=,args='],
+      { timeout: 1500, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }
+    )
+    const procs = new Map<number, ProcInfo>()
+    const children = new Map<number, number[]>()
+    for (const line of stdout.split('\n')) {
+      const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)(?:\s+(.*))?$/)
+      if (!match) continue
+      const proc: ProcInfo = {
+        pid: Number(match[1]),
+        ppid: Number(match[2]),
+        pgid: Number(match[3]),
+        tpgid: Number(match[4]),
+        comm: match[5].trim(),
+        args: (match[6] ?? '').trim()
+      }
+      procs.set(proc.pid, proc)
+      const list = children.get(proc.ppid)
+      if (list) list.push(proc.pid)
+      else children.set(proc.ppid, [proc.pid])
+    }
+    return { procs, children }
+  } catch {
+    return null
+  }
+}
+
+async function findForegroundRemote(session: Session): Promise<ProcInfo | null> {
+  const listed = await listProcesses()
+  if (!listed) return null
+  const { procs, children } = listed
+  const queue = [session.pid]
+  const seen = new Set<number>()
+  while (queue.length > 0) {
+    const pid = queue.shift() as number
+    if (seen.has(pid)) continue
+    seen.add(pid)
+    const proc = procs.get(pid)
+    if (proc && REMOTE_PROGRAMS.has(proc.comm)) {
+      if (!proc.pgid || !proc.tpgid || proc.pgid === proc.tpgid) {
+        // Prefer the top-most matching process with the command line.
+        return proc
+      }
+    }
+    for (const child of children.get(pid) ?? []) queue.push(child)
+  }
+  return null
 }
 
 function expandHome(value: string): string {
@@ -215,9 +341,13 @@ export function createPty(wcId: number, options: PtyCreateOptions): PtySession {
     lastCwdAt: 0
   }
 
-  child.onData((data) => send(wcId, CH.ptyData, { id, data }))
+  child.onData((data) => {
+    maybeAnswerPassword(id, data)
+    send(wcId, CH.ptyData, { id, data })
+  })
   child.onExit(({ exitCode }) => {
     sessions.delete(id)
+    clearPasswordArm(id)
     send(wcId, CH.ptyExit, { id, exitCode })
   })
 
@@ -250,6 +380,7 @@ export function disposePty(id: string): void {
   const session = sessions.get(id)
   if (!session) return
   sessions.delete(id)
+  clearPasswordArm(id)
   try {
     session.pty.kill()
   } catch {
@@ -281,46 +412,28 @@ export function ptySessionCount(): number {
 export async function ptyIsRemote(id: string): Promise<boolean> {
   const session = sessions.get(id)
   if (!session) return false
-  try {
-    const { stdout } = await execFileAsync(
-      '/bin/ps',
-      ['-ax', '-o', 'pid=,ppid=,pgid=,tpgid=,ucomm='],
-      { timeout: 1500, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 }
-    )
-    const procs = new Map<
-      number,
-      { pid: number; ppid: number; pgid: number; tpgid: number; comm: string }
-    >()
-    const children = new Map<number, number[]>()
-    for (const line of stdout.split('\n')) {
-      const match = line.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.+)$/)
-      if (!match) continue
-      const proc = {
-        pid: Number(match[1]),
-        ppid: Number(match[2]),
-        pgid: Number(match[3]),
-        tpgid: Number(match[4]),
-        comm: match[5].trim()
-      }
-      procs.set(proc.pid, proc)
-      const list = children.get(proc.ppid)
-      if (list) list.push(proc.pid)
-      else children.set(proc.ppid, [proc.pid])
-    }
-    const queue = [session.pid]
-    const seen = new Set<number>()
-    while (queue.length > 0) {
-      const pid = queue.shift() as number
-      if (seen.has(pid)) continue
-      seen.add(pid)
-      const proc = procs.get(pid)
-      if (proc && REMOTE_PROGRAMS.has(proc.comm)) {
-        if (!proc.pgid || !proc.tpgid || proc.pgid === proc.tpgid) return true
-      }
-      for (const child of children.get(pid) ?? []) queue.push(child)
-    }
-  } catch {
-    return false
+  const proc = await findForegroundRemote(session)
+  return Boolean(proc)
+}
+
+export async function ptyRemoteInfo(id: string): Promise<PtyRemoteInfo | null> {
+  const session = sessions.get(id)
+  if (!session) return null
+  const proc = await findForegroundRemote(session)
+  if (!proc) return null
+  return {
+    program: proc.comm,
+    label: parseRemoteLabel(proc.comm, proc.args || proc.comm)
   }
-  return false
+}
+
+export function armPtyPassword(id: string, password: string): boolean {
+  const session = sessions.get(id)
+  if (!session || typeof password !== 'string' || !password) return false
+  clearPasswordArm(id)
+  const timer = setTimeout(() => clearPasswordArm(id, arm), PASSWORD_ARM_MS)
+  timer.unref?.()
+  const arm: PasswordArm = { password, tail: '', pending: false, timer }
+  passwordArms.set(id, arm)
+  return true
 }

@@ -1,6 +1,6 @@
 {
   "name": "@11metrics/zshell",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Sci-fi Zsh terminal and configurable system monitor for macOS.",
   "license": "MIT",
   "author": "Marco Stranieri",
