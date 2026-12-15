@@ -307,7 +307,7 @@ export const WIDGET_LIST: WidgetDefinition[] = [
     type: 'notes',
     title: 'Notes',
     description: 'A local scratchpad saved in the browser profile.',
-    defaults: { file: 'notes.md', fontSize: 12, wrap: true },
+    defaults: { file: 'notes.md', fontSize: 13, wrap: true },
     schema: opt({
       file: z.string(),
       fontSize: z.number().int().min(9).max(24),

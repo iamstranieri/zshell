@@ -67,7 +67,7 @@ export const LAYOUT_PRESETS: LayoutPreset[] = [
       widget('vault', 'vault', 10, 1, 3, 5, { tab: 'hosts', showSidebar: true }),
       widget('notes', 'notes', 10, 6, 3, 3, {
         file: 'notes.md',
-        fontSize: 12,
+        fontSize: 13,
         wrap: true
       })
     ]

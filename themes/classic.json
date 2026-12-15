@@ -12,8 +12,8 @@
     "text": "#e9e9f5",
     "dim": "#a3a5c4",
     "faint": "#8f91b8",
-    "accent": "#8d7bf6",
-    "accentSoft": "rgba(141,123,246,0.18)",
+    "accent": "#ad9fff",
+    "accentSoft": "rgba(173,159,255,0.18)",
     "ok": "#7ee2b8",
     "warn": "#ffc46b",
     "danger": "#ff6b8a",
@@ -22,9 +22,9 @@
   "terminal": {
     "background": "#171826",
     "foreground": "#e4e5f0",
-    "cursor": "#8d7bf6",
+    "cursor": "#ad9fff",
     "cursorAccent": "#171826",
-    "selectionBackground": "rgba(141,123,246,0.35)",
+    "selectionBackground": "rgba(173,159,255,0.35)",
     "palette": [
       "#171826",
       "#ff6b8a",

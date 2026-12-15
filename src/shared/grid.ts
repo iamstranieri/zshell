@@ -24,7 +24,7 @@ const WIDGET_SIZES: Record<string, [number, number]> = {
   logtail: [4, 3],
   notes: [3, 3],
   launcher: [3, 2],
-  timer: [3, 1],
+  timer: [3, 2],
   ambient: [3, 2],
   docker: [3, 2],
   weather: [3, 3],
@@ -36,10 +36,10 @@ const WIDGET_SIZES: Record<string, [number, number]> = {
   cloud: [3, 2],
   tailscale: [3, 3],
   homeassistant: [3, 3],
-  keyboard: [4, 2],
+  keyboard: [4, 3],
   themeeditor: [4, 3],
   multiwindow: [3, 2],
-  soundfx: [3, 1],
+  soundfx: [3, 2],
   vault: [4, 5]
 }
 

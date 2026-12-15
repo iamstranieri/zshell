@@ -2,6 +2,21 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.6.3] - 2026-12-15
+
+### Changed
+
+- Full UI readability and sizing pass across widgets, Settings, onboarding, SSH Vault and the terminal chrome. Minimum label size is now 12px at scale 1 (was 7px to 9px), body text is 13px to 15px, widget and Settings inputs are 36px to 40px tall with 13px to 14px text, and topbar and action buttons are 28px to 34px tall.
+- Settings inputs are 40px tall with 14px text; Settings buttons and tabs are at least 28px tall. Vault inputs and search fields are 36px to 38px tall with 13px text.
+- Added a compact vertical layout for windows shorter than 850px so the clock, CPU, memory and system widgets still fit on a 1280x800 or 1440x800 canvas without clipping.
+- Widget sizing defaults: Timer, Sound and Keyboard widgets open with taller default cells; Notes defaults to 13px text.
+
+### Fixed
+
+- Processes widget now renders a proper process/CPU/memory grid instead of run-together columns, and Timer has its own styling.
+- Clock widget uses a compact side-by-side time, date and day layout that fits one-row cards; System widget wraps key-values into up to two columns on short cards.
+- Raised faint text colors in Blade, Ghost, Matrix, Nord and Tron themes, and lightened the Classic accent, so muted labels and accent text meet 4.5:1 contrast. Raised the loading pulse opacity floor.
+
 ## [0.6.2] - 2026-12-15
 
 ### Added

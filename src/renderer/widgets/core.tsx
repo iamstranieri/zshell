@@ -32,7 +32,16 @@ export function ClockWidget({ options }: WidgetProps) {
   return (
     <div className="clock">
       <div className="clock-time">{formatClock(date, options.format24, options.seconds)}</div>
-      {options.showDate ? <div className="clock-date">{formatDate(date)}</div> : null}
+      <div className="clock-meta">
+        {options.showDate ? <div className="clock-date">{formatDate(date)}</div> : null}
+        <div className="clock-foot">
+          <div className="micro-row">
+            <span>DAY</span>
+            <span className="mono">{dayPercent.toFixed(1)}%</span>
+          </div>
+          <Bar value={dayPercent} height={3} />
+        </div>
+      </div>
       {zones.length > 0 ? (
         <div className="clock-zones">
           {zones.map((zone) => (
@@ -43,13 +52,6 @@ export function ClockWidget({ options }: WidgetProps) {
           ))}
         </div>
       ) : null}
-      <div className="clock-foot">
-        <div className="micro-row">
-          <span>DAY</span>
-          <span className="mono">{dayPercent.toFixed(1)}%</span>
-        </div>
-        <Bar value={dayPercent} height={3} />
-      </div>
     </div>
   )
 }
@@ -77,7 +79,7 @@ export function SysinfoWidget({ options }: WidgetProps) {
   add('user', 'USER', data.user ?? '')
 
   return (
-    <div className="rows">
+    <div className="rows sysinfo">
       {rows.map((row) => (
         <KV key={row.key} label={row.label} value={row.value} />
       ))}

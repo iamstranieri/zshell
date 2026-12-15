@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.6.2.tgz
+npm install -g ./11metrics-zshell-0.6.3.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.6.2 release](https://github.com/iamstranieri/zshell/releases/tag/v0.6.2):
+DMG builds are attached to the [v0.6.3 release](https://github.com/iamstranieri/zshell/releases/tag/v0.6.3):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.6.2/ZShell-0.6.2-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.6.2/ZShell-0.6.2-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.6.3/ZShell-0.6.3-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.6.3/ZShell-0.6.3-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -242,6 +242,8 @@ The full example is `config.example.json`. Widget contracts and defaults live in
 Presets: `tron` (default), `blade`, `minimal`, `ops`.
 
 Themes: `tron`, `classic`, `blade`, `matrix`, `nord`, `ghost`. A theme is a JSON file with UI colors, the 16-color terminal palette, and effect values. The `classic` theme sets `"variant": "classic"`, which switches the chrome to the clean interface: system typography, rounded panels and no scanlines or glow. Add your own to `~/Library/Application Support/ZShell/themes/`.
+
+UI labels use a 12px minimum at `fontScale: 1`, body text is 13px to 15px, and Settings inputs are 14px. `app.fontScale` scales all text from 0.75 to 1.5. Faint label colors are tuned per theme for at least 4.5:1 contrast. Windows shorter than 850px use a compact vertical layout so single-row widgets such as the clock stay readable.
 
 ## Widgets
 
