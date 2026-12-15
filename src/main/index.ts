@@ -18,6 +18,7 @@ import type {
   HttpGetRequest,
   MediaControl,
   PtyCreateOptions,
+  SerialOpenInput,
   VaultHostInput,
   VaultKeyGenerateInput,
   VaultKeyTextInput,
@@ -63,6 +64,13 @@ import {
   tailFile
 } from './integrations'
 import { runDoctor } from './doctor'
+import {
+  closeSerial,
+  disposeSerialForWindow,
+  listSerialPorts,
+  openSerial,
+  writeSerial
+} from './serial'
 import { completeOnboarding, getOnboardingStatus } from './onboarding'
 import {
   deleteHost,
@@ -206,6 +214,7 @@ function createWindow(detached?: string): BrowserWindow {
     if (mainWindow === window) mainWindow = null
     removeWindow(wcId)
     disposeForWindow(wcId)
+    disposeSerialForWindow(wcId)
   })
 
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -342,6 +351,15 @@ function registerIpc(): void {
     if (!window) return
     window.setFullScreen(!window.isFullScreen())
   })
+
+  ipcMain.handle(CH.serialList, () => listSerialPorts())
+  ipcMain.handle(CH.serialOpen, (event, input: SerialOpenInput) =>
+    openSerial(event.sender.id, input)
+  )
+  ipcMain.handle(CH.serialWrite, (_event, id: string, data: string) =>
+    writeSerial(String(id ?? ''), data)
+  )
+  ipcMain.handle(CH.serialClose, (_event, id: string) => closeSerial(String(id ?? '')))
 
   const vaultCall = async (
     operation: () => Promise<VaultResult>

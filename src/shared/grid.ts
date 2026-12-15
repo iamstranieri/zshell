@@ -40,7 +40,8 @@ const WIDGET_SIZES: Record<string, [number, number]> = {
   themeeditor: [4, 3],
   multiwindow: [3, 2],
   soundfx: [3, 2],
-  vault: [4, 5]
+  vault: [4, 5],
+  serial: [4, 5]
 }
 
 const FALLBACK_SIZES: Array<[number, number]> = [

@@ -2,6 +2,15 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- `serial` widget: a Termius-style local serial console. It lists `/dev/cu.*` ports with refresh, selects baud rates from 300 to 921600, and has an Advanced section for charset (UTF-8, ASCII, Latin-1, UTF-16 LE/BE), data bits (8/7/6/5), stop bits (1/2), flow control (None, RTS/CTS, DSR/DTR, XON/XOFF) and parity (No, Odd, Even).
+- CONNECT configures the port through `/bin/stty` and opens a live xterm console with bidirectional I/O and charset-aware encoding/decoding. DISCONNECT, RECONNECT and CONFIGURE manage the session; CLOSE collapses the setup form. Unexpected device removal shows the reason and offers reconnect.
+- Connection settings persist per widget id in the renderer profile; config `options` set defaults and update the form. The widget opens at 4x5 cells and is available in `ADD WIDGET`, Settings widget options, and `zshell widget add serial`.
+- Serial access runs entirely in the main process over existing Node APIs. No new native dependency, no network access, and only character device nodes under `/dev` are accepted. Sessions close when their window closes.
+
 ## [0.6.3] - 2026-12-15
 
 ### Changed

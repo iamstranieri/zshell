@@ -47,6 +47,7 @@ import {
   ThemeEditorWidget
 } from './special'
 import { VaultWidget } from './vault'
+import { SerialWidget } from './serial'
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   clock: ClockWidget,
@@ -86,5 +87,6 @@ export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   themeeditor: ThemeEditorWidget,
   multiwindow: MultiwindowWidget,
   soundfx: SoundfxWidget,
-  vault: VaultWidget
+  vault: VaultWidget,
+  serial: SerialWidget
 }

@@ -218,6 +218,64 @@ export type PtySession = {
   cwd: string
 }
 
+export type SerialParity = 'none' | 'odd' | 'even'
+
+export type SerialFlowControl = 'none' | 'rtscts' | 'dsrdtr' | 'xonxoff'
+
+export type SerialCharset = 'utf-8' | 'ascii' | 'latin1' | 'utf-16le' | 'utf-16be'
+
+export type SerialDataBits = 5 | 6 | 7 | 8
+
+export type SerialStopBits = 1 | 2
+
+export type SerialSettings = {
+  port: string
+  baudRate: number
+  charset: SerialCharset
+  dataBits: SerialDataBits
+  stopBits: SerialStopBits
+  flowControl: SerialFlowControl
+  parity: SerialParity
+}
+
+export type SerialOpenInput = SerialSettings & {
+  id: string
+}
+
+export type SerialPortInfo = {
+  path: string
+  label: string
+}
+
+export type SerialListResult = {
+  ports: SerialPortInfo[]
+  error?: string
+}
+
+export type SerialOpenResult = {
+  ok: boolean
+  error?: string
+}
+
+export type SerialWriteResult = {
+  ok: boolean
+  error?: string
+}
+
+export type SerialCloseResult = {
+  ok: boolean
+}
+
+export type SerialDataEvent = {
+  id: string
+  data: string
+}
+
+export type SerialClosedEvent = {
+  id: string
+  error?: string
+}
+
 export type PtyDataEvent = {
   id: string
   data: string
@@ -485,6 +543,14 @@ export type ZShellApi = {
     close: () => void
     minimize: () => void
     toggleFullscreen: () => void
+  }
+  serial: {
+    list: () => Promise<SerialListResult>
+    open: (input: SerialOpenInput) => Promise<SerialOpenResult>
+    write: (id: string, data: string) => Promise<SerialWriteResult>
+    close: (id: string) => Promise<SerialCloseResult>
+    onData: (callback: (event: SerialDataEvent) => void) => Unsubscribe
+    onClosed: (callback: (event: SerialClosedEvent) => void) => Unsubscribe
   }
   vault: {
     get: () => Promise<VaultPayload>

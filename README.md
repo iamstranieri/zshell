@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.6.3.tgz
+npm install -g ./11metrics-zshell-0.7.0.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.6.3 release](https://github.com/iamstranieri/zshell/releases/tag/v0.6.3):
+DMG builds are attached to the [v0.7.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.7.0):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.6.3/ZShell-0.6.3-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.6.3/ZShell-0.6.3-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.7.0/ZShell-0.7.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.7.0/ZShell-0.7.0-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -259,9 +259,9 @@ Batch 3, integrations:
 
 `docker`, `weather`, `ticker`, `media`, `calendar`, `mail`, `kubernetes`, `cloud`, `tailscale`, `homeassistant`, `keyboard`, `themeeditor`, `multiwindow`, `soundfx`
 
-Batch 4, SSH vault:
+Batch 4, SSH vault and serial:
 
-`vault`
+`vault`, `serial`
 
 Integrations that need a service or credentials render a `NOT CONFIGURED` state with a copyable snippet. Nothing calls out until you configure it.
 
@@ -330,6 +330,25 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 - **Known Hosts** groups `~/.ssh/known_hosts` by host with SHA256 fingerprints. `SCAN` runs `ssh-keyscan` for a host or `host:port` and appends the keys. `REMOVE` deletes every key line for that host and keeps a `known_hosts.old` backup.
 - Vault data is stored in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions, separate from `config.json`. Private key contents are never stored in the config or returned in vault payloads; a pasted key travels once from the form to the main process and is written with `0600` permissions.
 
+`serial` is a local serial console widget with Termius-style connection settings.
+
+```json
+"options": {
+  "port": "/dev/cu.usbserial-1420",
+  "baudRate": 9600,
+  "charset": "utf-8",
+  "dataBits": 8,
+  "stopBits": 1,
+  "flowControl": "none",
+  "parity": "none"
+}
+```
+
+- **Serial Port** lists detected `/dev/cu.*` devices with a refresh button. A configured `port` that is not currently attached stays selectable so you can reconnect after replugging the adapter. **Baud rate** covers 300 through 921600.
+- **Advanced** sets the charset (UTF-8, ASCII, Latin-1, UTF-16 LE, UTF-16 BE), data bits (8, 7, 6, 5), stop bits (1, 2), flow control (None, RTS/CTS, DSR/DTR, XON/XOFF) and parity (No, Odd, Even).
+- **CONNECT** configures the device with `/bin/stty` and opens a live xterm serial console. Keystrokes are sent to the device and incoming bytes are decoded with the chosen charset. **DISCONNECT** closes the port, **RECONNECT** reopens it with the same settings, and **CONFIGURE** returns to the setup form. **CLOSE** collapses the setup form to a summary card. If the device is unplugged, the console shows the disconnect reason.
+- Connection settings are remembered per widget id in the renderer profile (`zshell.serial.<id>`). Config `options` set initial defaults and update the form when saved. Serial traffic stays on the machine and goes only to the selected device node.
+
 `globe` takes coordinates:
 
 ```json
@@ -362,6 +381,7 @@ Window shortcuts: `Cmd+,` opens the config, `Cmd+Shift+,` opens settings, `Cmd+S
 - Update commands are written into the active terminal only after you press APPLY UPDATE and confirm. ZShell does not install anything by itself.
 - API tokens are read from environment variables named by `tokenRef`. They are never stored in the config.
 - `vault` stores host, snippet and key metadata in `~/Library/Application Support/ZShell/vault/vault.json` with `0600` permissions and copies imported or generated keys into `vault/keys/` with `0600`. Keys in `~/.ssh` are referenced in place. Removals and scans update `~/.ssh/known_hosts` and keep a `known_hosts.old` backup. Private key material is never sent to the renderer.
+- `serial` opens only `/dev/cu.*`, `/dev/tty.*` or `/dev/ttys*` character devices selected in the widget, configures them locally with `/bin/stty`, and exchanges data directly with that device. No serial data is sent over the network or written to the config.
 - `exec`, `launcher`, `git`, `docker`, `kubernetes`, and `tailscale` run local CLI commands from your config. Treat the config file as code.
 - The app spawns your login shell. Do not install it into an environment where that is not intended.
 

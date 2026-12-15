@@ -41,7 +41,8 @@ const WIDGET_TYPES = [
   'themeeditor',
   'multiwindow',
   'soundfx',
-  'vault'
+  'vault',
+  'serial'
 ]
 
 function expandHome(value) {

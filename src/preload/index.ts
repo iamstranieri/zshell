@@ -16,6 +16,9 @@ import type {
   PtyCwdEvent,
   PtyDataEvent,
   PtyExitEvent,
+  SerialDataEvent,
+  SerialClosedEvent,
+  SerialOpenInput,
   VaultHostInput,
   VaultKeyGenerateInput,
   VaultKeyTextInput,
@@ -112,6 +115,16 @@ const api: ZShellApi = {
     close: () => ipcRenderer.send(CH.windowClose),
     minimize: () => ipcRenderer.send(CH.windowMinimize),
     toggleFullscreen: () => ipcRenderer.send(CH.windowFullscreen)
+  },
+  serial: {
+    list: () => ipcRenderer.invoke(CH.serialList),
+    open: (input: SerialOpenInput) => ipcRenderer.invoke(CH.serialOpen, input),
+    write: (id: string, data: string) => ipcRenderer.invoke(CH.serialWrite, id, data),
+    close: (id: string) => ipcRenderer.invoke(CH.serialClose, id),
+    onData: (callback: (event: SerialDataEvent) => void) =>
+      on<SerialDataEvent>(CH.serialData, callback),
+    onClosed: (callback: (event: SerialClosedEvent) => void) =>
+      on<SerialClosedEvent>(CH.serialClosed, callback)
   },
   vault: {
     get: () => ipcRenderer.invoke(CH.vaultGet),

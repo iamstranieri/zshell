@@ -135,9 +135,9 @@ describe('config parsing', () => {
     expect(merged.widgets).toHaveLength(1)
   })
 
-  it('has 39 unique widget types with defaults and schemas', () => {
-    expect(WIDGET_LIST).toHaveLength(39)
-    expect(new Set(WIDGET_LIST.map((widget) => widget.type)).size).toBe(39)
+  it('has 40 unique widget types with defaults and schemas', () => {
+    expect(WIDGET_LIST).toHaveLength(40)
+    expect(new Set(WIDGET_LIST.map((widget) => widget.type)).size).toBe(40)
     for (const widget of WIDGET_LIST) {
       expect(widget.defaults).toBeTypeOf('object')
       expect(widget.schema.safeParse({}).success).toBe(true)

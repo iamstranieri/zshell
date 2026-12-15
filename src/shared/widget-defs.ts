@@ -1,5 +1,14 @@
 import { z } from 'zod'
 import type { Domain } from './types'
+import {
+  SERIAL_DEFAULTS,
+  isSerialBaudRate,
+  isSerialCharset,
+  isSerialDataBits,
+  isSerialFlowControl,
+  isSerialParity,
+  isSerialStopBits
+} from './serial'
 
 const opt = <T extends z.ZodRawShape>(shape: T) => z.object(shape).partial().strict()
 
@@ -507,6 +516,22 @@ export const WIDGET_LIST: WidgetDefinition[] = [
     schema: opt({
       volume: z.number().min(0).max(1),
       events: z.array(z.enum(['keypress', 'alert']))
+    }),
+    domains: []
+  },
+  {
+    type: 'serial',
+    title: 'Serial',
+    description: 'Serial port console with configurable baud rate, framing, flow control and charset.',
+    defaults: { ...SERIAL_DEFAULTS },
+    schema: opt({
+      port: z.string().max(200),
+      baudRate: z.number().int().refine(isSerialBaudRate, 'Unsupported baud rate'),
+      charset: z.string().refine(isSerialCharset, 'Unsupported charset'),
+      dataBits: z.number().int().refine(isSerialDataBits, 'Data bits must be 5, 6, 7 or 8'),
+      stopBits: z.number().int().refine(isSerialStopBits, 'Stop bits must be 1 or 2'),
+      flowControl: z.string().refine(isSerialFlowControl, 'Unsupported flow control'),
+      parity: z.string().refine(isSerialParity, 'Parity must be none, odd or even')
     }),
     domains: []
   },
