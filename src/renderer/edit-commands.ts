@@ -3,8 +3,12 @@ import type { EditCommand } from '../shared/types'
 export type EditTarget = {
   root: HTMLElement
   copy: () => string | null
+  cut?: () => string | null
   paste: (text: string) => void
   selectAll: () => void
+  undo?: () => void
+  redo?: () => void
+  deleteSelection?: () => void
 }
 
 const targets = new Set<EditTarget>()
@@ -89,7 +93,13 @@ export function handleEditCommand(command: EditCommand): void {
       if (text) void window.zshell.app.clipboardWrite(text)
       return
     }
-    if (command === 'cut') return
+    if (command === 'cut') {
+      if (target.cut) {
+        const text = target.cut()
+        if (text) void window.zshell.app.clipboardWrite(text)
+      }
+      return
+    }
     if (command === 'paste' || command === 'pasteAndMatchStyle') {
       void window.zshell.app.clipboardRead().then((text) => {
         if (text) target.paste(text)
@@ -98,6 +108,18 @@ export function handleEditCommand(command: EditCommand): void {
     }
     if (command === 'selectAll') {
       target.selectAll()
+      return
+    }
+    if (command === 'undo') {
+      target.undo?.()
+      return
+    }
+    if (command === 'redo') {
+      target.redo?.()
+      return
+    }
+    if (command === 'delete') {
+      target.deleteSelection?.()
       return
     }
     return

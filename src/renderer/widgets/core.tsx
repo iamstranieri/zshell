@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMetric, useSeries } from '../metrics'
 import {
   useTerminalCwd,
   cdInTerminal,
-  writeToTerminal,
   getActiveTerminalSession,
   openTerminalTab
 } from '../terminal'
@@ -18,11 +18,18 @@ import {
   formatRate,
   formatUptime,
   formatZone,
-  quotePath,
   shortPath
 } from '../format'
 import { useInfo } from '../app-context'
+import { detectEditorLanguage } from '../../shared/editor-languages'
+import type { EditorFileTarget } from '../editor/FileEditorPopover'
 import type { WidgetProps } from './types'
+
+const FileEditorPopover = lazy(() =>
+  import('../editor/FileEditorPopover').then((module) => ({
+    default: module.FileEditorPopover
+  }))
+)
 
 function asData(sample: { ok: boolean; data?: unknown } | undefined): any {
   return sample?.ok ? sample.data : null
@@ -382,6 +389,8 @@ export function FilesystemWidget({ options }: WidgetProps) {
   const [override, setOverride] = useState<string | null>(null)
   const [feedback, setFeedback] = useState('')
   const [limit, setLimit] = useState(() => Number(options.maxEntries) || 8)
+  const [editorFile, setEditorFile] = useState<EditorFileTarget | null>(null)
+  const [refresh, setRefresh] = useState(0)
   const [state, setState] = useState<{
     path: string
     entries: any[]
@@ -436,7 +445,7 @@ export function FilesystemWidget({ options }: WidgetProps) {
     return () => {
       cancelled = true
     }
-  }, [target, options.showHidden])
+  }, [target, options.showHidden, refresh])
 
   if (!target) return <Empty>WAITING FOR TERMINAL CWD</Empty>
   if (state.error) return <Empty>{state.error.toUpperCase()}</Empty>
@@ -486,39 +495,68 @@ export function FilesystemWidget({ options }: WidgetProps) {
         </button>
       </div>
       <div className="fs-list">
-        {entries.map((entry) => (
-          <div className={cx('fs-row', entry.isDir && 'is-dir')} key={entry.path}>
-            <button
-              type="button"
-              className="fs-open"
-              onClick={() => {
-                if (entry.isDir) {
-                  setOverride(entry.path)
-                  return
-                }
-                const sent = writeToTerminal(quotePath(entry.path))
-                setFeedback(sent ? 'PATH SENT' : 'NO ACTIVE TERMINAL')
-              }}
-              title={entry.path}
-            >
+        {entries.map((entry) => {
+          const rowMain = (
+            <>
               <span className="fs-mark">{entry.isDir ? 'D' : 'F'}</span>
               <span className="fs-name">{entry.name}</span>
               <span className="fs-size mono">{entry.isDir ? '' : formatBytes(entry.size)}</span>
-            </button>
-            {entry.isDir ? (
-              <button
-                type="button"
-                className="fs-jump"
-                aria-label={`cd to ${entry.name} in the active terminal or a new local tab when remote`}
-                title={known ? `cd ${entry.path} (opens a local tab when SSH is active)` : 'Terminal not ready'}
-                disabled={!known}
-                onClick={() => void jump(entry.path, entry.name)}
-              >
-                <span className="fs-jump-icon" aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
-        ))}
+            </>
+          )
+          return (
+            <div className={cx('fs-row', entry.isDir && 'is-dir')} key={entry.path}>
+              {entry.isDir ? (
+                <button
+                  type="button"
+                  className="fs-open"
+                  onClick={() => setOverride(entry.path)}
+                  title={entry.path}
+                >
+                  {rowMain}
+                </button>
+              ) : (
+                <div className="fs-open fs-file" title={entry.path}>
+                  {rowMain}
+                </div>
+              )}
+              {entry.isDir ? (
+                <button
+                  type="button"
+                  className="fs-jump"
+                  aria-label={`cd to ${entry.name} in the active terminal or a new local tab when remote`}
+                  title={known ? `cd ${entry.path} (opens a local tab when SSH is active)` : 'Terminal not ready'}
+                  disabled={!known}
+                  onClick={() => void jump(entry.path, entry.name)}
+                >
+                  <span className="fs-jump-icon" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="fs-edit"
+                  aria-label={`Edit ${entry.name} in the file editor`}
+                  title={`Edit in editor (${detectEditorLanguage(entry.path).name})`}
+                  onClick={() =>
+                    setEditorFile({ path: entry.path, name: entry.name })
+                  }
+                >
+                  <svg
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M11.2 2.3a1.4 1.4 0 0 1 2 2L5.6 11.9l-2.8.8.8-2.8 7.6-7.6Z" />
+                    <path d="M10 3.6l2.4 2.4" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          )
+        })}
         {entries.length === 0 && !state.loading ? <Empty>EMPTY DIRECTORY</Empty> : null}
         {remaining > 0 ? (
           <button
@@ -530,6 +568,31 @@ export function FilesystemWidget({ options }: WidgetProps) {
           </button>
         ) : null}
       </div>
+      {editorFile
+        ? createPortal(
+            <Suspense
+              fallback={
+                <div className="editor-overlay" role="presentation">
+                  <div className="editor-panel">
+                    <div className="editor-state">
+                      <div className="editor-state-title">LOADING EDITOR</div>
+                    </div>
+                  </div>
+                </div>
+              }
+            >
+              <FileEditorPopover
+                key={editorFile.path}
+                file={editorFile}
+                onClose={() => {
+                  setEditorFile(null)
+                  setRefresh((value) => value + 1)
+                }}
+              />
+            </Suspense>,
+            document.body
+          )
+        : null}
     </div>
   )
 }

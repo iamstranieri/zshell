@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type ReactNode
 } from 'react'
+import { useWidgetConfig } from '../app-context'
 import { useTheme } from '../theme'
 import { clamp } from '../format'
 
@@ -220,10 +221,16 @@ export function NotConfigured({
   hint?: string
   snippet: string
 }): ReactElement {
+  const openConfig = useWidgetConfig()
   return (
     <div className="not-configured">
       <div className="nc-title">{title}</div>
       {hint ? <div className="nc-hint">{hint}</div> : null}
+      {openConfig ? (
+        <button type="button" className="mini-button nc-configure" onClick={openConfig}>
+          CONFIGURE
+        </button>
+      ) : null}
       <pre className="nc-snippet">{snippet}</pre>
     </div>
   )

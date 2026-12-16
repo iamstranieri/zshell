@@ -48,6 +48,7 @@ import {
 } from './special'
 import { VaultWidget } from './vault'
 import { SerialWidget } from './serial'
+import { PortForwardWidget } from './portforward'
 
 export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   clock: ClockWidget,
@@ -88,5 +89,6 @@ export const WIDGET_COMPONENTS: Record<string, ComponentType<WidgetProps>> = {
   multiwindow: MultiwindowWidget,
   soundfx: SoundfxWidget,
   vault: VaultWidget,
-  serial: SerialWidget
+  serial: SerialWidget,
+  portforward: PortForwardWidget
 }

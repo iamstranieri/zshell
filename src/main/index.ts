@@ -16,6 +16,7 @@ import type {
   AppInfo,
   EditCommand,
   ExecRequest,
+  FsWriteOptions,
   HttpGetRequest,
   MediaControl,
   PtyCreateOptions,
@@ -69,6 +70,7 @@ import {
   tailFile
 } from './integrations'
 import { runDoctor } from './doctor'
+import { readTextFile, writeTextFile } from './files'
 import {
   closeSerial,
   disposeSerialForWindow,
@@ -367,6 +369,12 @@ function registerIpc(): void {
   )
   ipcMain.handle(CH.fsTail, (_event, target: string, maxLines: number) =>
     tailFile(target, maxLines)
+  )
+  ipcMain.handle(CH.fsRead, (_event, target: string) => readTextFile(target))
+  ipcMain.handle(
+    CH.fsWrite,
+    (_event, target: string, content: string, options?: FsWriteOptions) =>
+      writeTextFile(target, content, options)
   )
 
   ipcMain.handle(CH.mediaGet, (_event, player: string) => getMedia(player))

@@ -353,6 +353,45 @@ export type FsListResult = {
   error?: string
 }
 
+export type FsReadResult = {
+  ok: boolean
+  path: string
+  content: string
+  size: number
+  mtime: number
+  eol: '\n' | '\r\n'
+  error?: string
+}
+
+export type FsWriteOptions = {
+  expectedMtime?: number
+  force?: boolean
+}
+
+export type FsWriteResult = {
+  ok: boolean
+  path: string
+  size: number
+  mtime: number
+  conflict?: boolean
+  error?: string
+}
+
+export type ForwardKind = 'local' | 'remote' | 'dynamic'
+
+export type PortForwardRule = {
+  id: string
+  kind: ForwardKind
+  label: string
+  hostId?: string
+  host: string
+  localPort?: number
+  remotePort?: number
+  bindAddress: string
+  destAddress: string
+  destPort?: number
+}
+
 export type MediaState = {
   ok: boolean
   player: string
@@ -578,6 +617,8 @@ export type ZShellApi = {
   fs: {
     list: (path: string, showHidden: boolean) => Promise<FsListResult>
     tail: (path: string, maxLines: number) => Promise<string[]>
+    read: (path: string) => Promise<FsReadResult>
+    write: (path: string, content: string, options?: FsWriteOptions) => Promise<FsWriteResult>
   }
   media: {
     get: (player: string) => Promise<MediaState>

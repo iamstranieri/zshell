@@ -2,6 +2,27 @@
 
 All notable changes to ZShell are documented here. The format is based on Keep a Changelog, and this project uses Semantic Versioning.
 
+## [0.9.0] - 2026-12-16
+
+### Added
+
+- `portforward` widget: a Termius-style SSH port forwarding manager with local, remote and dynamic tunnel rules stored in `widget.options.rules`. The split `+ NEW FORWARDING` button and Local, Remote, Dynamic menu open an in-widget form with a type segmented switch, live route diagram, inline validation, optional SSH Vault host picker, custom host entry, START in a new terminal tab, copy SSH command, edit and delete. Commands use `ssh -N -o ExitOnForwardFailure=yes` with `-L`, `-R` or `-D`, vault port and key options, and armed vault passwords for new tabs.
+- In-widget configuration forms for every widget that uses options: a sliders icon in each configurable card header opens a `WIDGET CONFIG` panel generated from the widget option schema. Supports toggles, numbers, selects, text fields, tag lists, checkbox groups and editable item lists with add and remove controls for probe targets, launcher buttons, globe markers, clock zones, Home Assistant entities, serial defaults and all other widget options. The panel validates with the widget schema, remembers the field labels and hints, resets to defaults, closes with Escape and reports errors inline.
+- In-widget config saves through the existing config file: `SAVE` writes the options to the active workspace's widgets when the workspace owns its widget list, or to the base config otherwise, then updates the dashboard immediately. Scope and config path are shown in the panel footer. JSON config file and Settings Widgets `OPTIONS` editor continue to work and stay authoritative.
+- New shared widget config specs (`src/shared/widget-config.ts`) with sanitization tests and `src/shared/forward.ts` with rule schema, draft validation, summaries and command builders plus tests. `portforward` is registered in the widget library, fixed grid sizes, size presets and component registry.
+- Filesystem widget: the pencil icon on a file row opens a file editor popover backed by CodeMirror 6. It recognizes PHP, Blade, JS, JSX, TS, TSX, JSON, JSONC, CSS, SCSS, Sass, Less, HTML, Vue, Markdown, XML and SVG, YAML, SQL, Python, shell, Dockerfile, TOML, INI and env, Nginx, HTTP and plain text, and shows the detected language and formatter availability.
+- Editor syntax highlighting adapts to every theme through the terminal palette, with line numbers, active line, bracket matching, auto-closing brackets, folding gutter, autocomplete, multiple selections, undo and redo history, search and replace (`Cmd+F`), selection match highlighting, two-space or four-space indentation and a remembered line wrap toggle.
+- Live diagnostics with gutter markers, wavy underlines, hover tooltips and a clickable issues panel: parser syntax errors for JavaScript, TypeScript, JSX, TSX, PHP, Blade, HTML, Vue, CSS, SCSS, Sass, Less, YAML, SQL, Python and Markdown; empty CSS declaration values and unterminated comments; Markdown unclosed code fences, heading spacing, empty links and undefined reference links; strict XML mismatched and unclosed tags; and a strict JSON and JSONC parser covering trailing commas, single quotes, bad escapes, invalid numbers, unterminated strings and duplicate keys. JSON and JSONC files show a live valid or invalid badge.
+- `FORMAT` (`Shift+Alt+F`) uses Prettier for PHP, JavaScript, JSX, TypeScript, TSX, JSON, JSONC, CSS, SCSS, Less, HTML, Vue, Markdown and YAML, sql-formatter for SQL and a built-in pretty printer for XML. JSON formatting preserves large integer literals and numeric spelling. Languages without a formatter report it in the toolbar.
+- Editor toolbar and status bar: save (`Cmd+S`), reload from disk, copy full path, format, indent selector, wrap toggle, issues toggle, line and column, selection count, line count, language, line endings, UTF-8 and file size. Unsaved edits prompt before close, reload or backdrop dismissal, and saving a file that changed on disk opens an overwrite, reload or cancel prompt.
+- Main process file API for the editor (`fs:read`, `fs:write`) with 2 MB read and 4 MB write limits, binary file detection, CRLF normalization on read and preservation on save, atomic writes in the target directory that keep permissions and symlinks, and mtime based conflict detection.
+- Editor focus registers with the shared Edit menu routing so copy, cut, paste, select all, undo, redo and delete work from the native menu and keyboard shortcuts. Registered edit targets can now optionally provide cut, undo, redo and delete handlers.
+
+### Changed
+
+- Clicking a file name in the Filesystem widget no longer types its path into the active terminal. Folder browsing, folder `cd` arrows and SSH-safe new-tab behavior are unchanged; files open through the pencil edit icon, and the directory listing refreshes when the editor closes.
+- The file editor loads on demand the first time a file is opened, so the CodeMirror bundle and formatter chunks do not affect startup time.
+
 ## [0.8.4] - 2026-12-16
 
 ### Fixed

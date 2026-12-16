@@ -4,7 +4,7 @@ import { WIDGETS } from '../shared/widget-defs'
 import { applyWorkspace, pickWorkspace } from '../shared/workspaces'
 import { buildOnboardingConfig } from '../shared/layouts'
 import { ThemeProvider, applyTheme } from './theme'
-import { ConfigProvider, InfoProvider } from './app-context'
+import { ConfigProvider, InfoProvider, WidgetConfigProvider } from './app-context'
 import { initMetrics } from './metrics'
 import { useTerminalCwd } from './terminal'
 import { Topbar } from './components/Topbar'
@@ -16,6 +16,8 @@ import { Onboarding, type OnboardingChoices } from './components/Onboarding'
 import { IncidentMonitor } from './components/IncidentMonitor'
 import { Empty, cx } from './components/ui'
 import { WidgetErrorBoundary, WidgetFrame, ErrorState } from './components/frame'
+import { WidgetConfigPopover } from './components/WidgetConfigPopover'
+import { getWidgetConfigFields } from '../shared/widget-config'
 import { WIDGET_COMPONENTS } from './widgets/registry'
 import { TerminalCard } from './terminal/TerminalCard'
 import { handleEditCommand } from './edit-commands'
@@ -41,6 +43,10 @@ export function App(): ReactElement {
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('app')
   const [showOnboarding, setShowOnboarding] = useState(false)
   const [onboardingFresh, setOnboardingFresh] = useState(false)
+  const [configTarget, setConfigTarget] = useState<{
+    widget: WidgetInstance
+    scope: 'effective' | 'base'
+  } | null>(null)
   const fontInitialized = useRef(false)
   const cwd = useTerminalCwd()
 
@@ -195,9 +201,68 @@ export function App(): ReactElement {
     )
   }
 
-  const renderWidget = (widget: WidgetInstance): ReactElement => {
+  const persistWidgetOptions = async (
+    widgetId: string,
+    nextOptions: Record<string, unknown>,
+    scope: 'effective' | 'base'
+  ): Promise<{ ok: boolean; error?: string }> => {
+    type Outcome = { status: 'ok' | 'missing' | 'error'; error?: string }
+    const applyToList = (list: WidgetInstance[]): Outcome => {
+      const index = list.findIndex((entry) => entry.id === widgetId)
+      if (index < 0) return { status: 'missing' }
+      const target = list[index]
+      const definition = WIDGETS[target.type]
+      if (!definition) return { status: 'error', error: `UNKNOWN WIDGET TYPE ${target.type}` }
+      const parsed = definition.schema.safeParse(nextOptions)
+      if (!parsed.success) {
+        const issue = parsed.error.issues[0]
+        return {
+          status: 'error',
+          error: `${issue.path.join('.') || 'options'}: ${issue.message}`.toUpperCase()
+        }
+      }
+      list[index] = { ...target, options: { ...nextOptions } }
+      return { status: 'ok' }
+    }
+
+    const next = structuredClone(payload.config)
+    let outcome: Outcome = { status: 'missing' }
+
+    if (scope === 'effective' && activeWorkspace && Array.isArray(activeWorkspace.widgets)) {
+      const workspace = next.workspaces.find((entry) => entry.name === activeWorkspace.name)
+      if (workspace && Array.isArray(workspace.widgets)) {
+        const direct = applyToList(workspace.widgets)
+        if (direct.status === 'error') return { ok: false, error: direct.error }
+        if (direct.status === 'ok') outcome = direct
+      }
+    }
+    if (outcome.status !== 'ok') outcome = applyToList(next.widgets)
+    if (outcome.status === 'missing') return { ok: false, error: 'WIDGET NOT FOUND IN CONFIG' }
+    if (outcome.status === 'error') return { ok: false, error: outcome.error }
+
+    try {
+      const result = await window.zshell.config.save(next)
+      if (!result.ok) {
+        return { ok: false, error: result.errors[0]?.message || 'CANNOT SAVE CONFIG' }
+      }
+      setPayload(result.payload)
+      return { ok: true }
+    } catch (reason) {
+      return {
+        ok: false,
+        error: reason instanceof Error ? reason.message : 'CANNOT SAVE CONFIG'
+      }
+    }
+  }
+
+  const renderWidget = (
+    widget: WidgetInstance,
+    scope: 'effective' | 'base' = 'effective'
+  ): ReactElement => {
     const definition = WIDGETS[widget.type]
     const title = definition?.title ?? widget.type.toUpperCase()
+    const configFields = getWidgetConfigFields(widget.type)
+    const configure = configFields ? () => setConfigTarget({ widget, scope }) : undefined
 
     if (widget.type === 'terminal') {
       return <TerminalCard config={config.terminal} fontSize={fontSize} home={info.home} />
@@ -205,7 +270,7 @@ export function App(): ReactElement {
 
     if (widget.issue) {
       return (
-        <WidgetFrame title={title}>
+        <WidgetFrame title={title} onConfigure={configure}>
           <ErrorState message={widget.issue} />
         </WidgetFrame>
       )
@@ -214,24 +279,66 @@ export function App(): ReactElement {
     const Component = WIDGET_COMPONENTS[widget.type]
     if (!Component) {
       return (
-        <WidgetFrame title={title}>
+        <WidgetFrame title={title} onConfigure={configure}>
           <ErrorState message={`No component registered for "${widget.type}"`} />
         </WidgetFrame>
       )
     }
 
-    const flush = ['globe', 'ambient', 'notes', 'logtail', 'exec', 'vault'].includes(
-      widget.type
-    )
+    const flush = [
+      'globe',
+      'ambient',
+      'notes',
+      'logtail',
+      'exec',
+      'vault',
+      'portforward'
+    ].includes(widget.type)
 
     return (
       <WidgetErrorBoundary title={title}>
-        <WidgetFrame title={title} bodyClassName={flush ? 'flush' : undefined}>
-          <Component instance={widget} options={widget.options} />
+        <WidgetFrame
+          title={title}
+          bodyClassName={flush ? 'flush' : undefined}
+          onConfigure={configure}
+        >
+          <WidgetConfigProvider value={configure ?? null}>
+            <Component
+              instance={widget}
+              options={widget.options}
+              onUpdateOptions={(nextOptions) =>
+                persistWidgetOptions(widget.id, nextOptions, scope)
+              }
+            />
+          </WidgetConfigProvider>
         </WidgetFrame>
       </WidgetErrorBoundary>
     )
   }
+
+  const configFields = configTarget ? getWidgetConfigFields(configTarget.widget.type) : null
+  const configScopeLabel =
+    configTarget?.scope === 'base'
+      ? 'BASE CONFIG'
+      : activeWorkspace &&
+          Array.isArray(activeWorkspace.widgets) &&
+          activeWorkspace.widgets.some((entry) => entry.id === configTarget?.widget.id)
+        ? `WORKSPACE ${(activeWorkspace.label || activeWorkspace.name).toUpperCase()}`
+        : 'BASE CONFIG'
+  const configPopover =
+    configTarget && configFields ? (
+      <WidgetConfigPopover
+        key={`${configTarget.widget.id}:${configTarget.widget.type}`}
+        widget={configTarget.widget}
+        fields={configFields}
+        scopeLabel={configScopeLabel}
+        configPath={payload.path}
+        onClose={() => setConfigTarget(null)}
+        onSave={(nextOptions) =>
+          persistWidgetOptions(configTarget.widget.id, nextOptions, configTarget.scope)
+        }
+      />
+    ) : null
 
   if (detachedId) {
     const baseConfig = payload.config
@@ -257,10 +364,11 @@ export function App(): ReactElement {
                 ) : widget.type === 'terminal' ? (
                   <Empty>TERMINAL DETACH IS NOT SUPPORTED</Empty>
                 ) : (
-                  renderWidget(widget)
+                  renderWidget(widget, 'base')
                 )}
               </div>
             </div>
+            {configPopover}
           </ConfigProvider>
         </InfoProvider>
       </ThemeProvider>
@@ -496,6 +604,8 @@ export function App(): ReactElement {
                 }}
               />
             ) : null}
+
+            {configPopover}
           </div>
         </ConfigProvider>
       </InfoProvider>

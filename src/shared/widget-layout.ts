@@ -82,6 +82,7 @@ export const WIDGET_SIZE_PRESETS: Record<string, WidgetSizePreset[]> = {
   multiwindow: [small(1, 2), medium(2, 2), large(4, 2)],
   soundfx: [small(1, 2), medium(2, 2)],
   vault: [small(1, 5), medium(2, 6), large(4, 6)],
+  portforward: [small(1, 5), medium(2, 6), large(4, 6)],
   serial: [small(1, 6), medium(2, 6), large(4, 6)]
 }
 

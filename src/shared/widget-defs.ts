@@ -9,6 +9,7 @@ import {
   isSerialParity,
   isSerialStopBits
 } from './serial'
+import { PortForwardRuleSchema } from './forward'
 
 const opt = <T extends z.ZodRawShape>(shape: T) => z.object(shape).partial().strict()
 
@@ -149,7 +150,7 @@ export const WIDGET_LIST: WidgetDefinition[] = [
   {
     type: 'filesystem',
     title: 'Filesystem',
-    description: 'Directory view that follows the terminal working directory.',
+    description: 'Directory view that follows the terminal working directory. The pencil icon opens a file editor.',
     defaults: { followTerminal: true, maxEntries: 8, showHidden: false },
     schema: opt({
       followTerminal: z.boolean(),
@@ -516,6 +517,16 @@ export const WIDGET_LIST: WidgetDefinition[] = [
     schema: opt({
       volume: z.number().min(0).max(1),
       events: z.array(z.enum(['keypress', 'alert']))
+    }),
+    domains: []
+  },
+  {
+    type: 'portforward',
+    title: 'Port Forwarding',
+    description: 'SSH tunnels with saved local, remote and dynamic forwarding rules. Start a tunnel in a new terminal tab.',
+    defaults: { rules: [] },
+    schema: opt({
+      rules: z.array(PortForwardRuleSchema).max(100)
     }),
     domains: []
   },

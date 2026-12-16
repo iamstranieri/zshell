@@ -10,6 +10,7 @@ import type {
   EditCommand,
   Domain,
   ExecRequest,
+  FsWriteOptions,
   HttpGetRequest,
   MediaControl,
   MetricSample,
@@ -109,7 +110,10 @@ const api: ZShellApi = {
     list: (path: string, showHidden: boolean) =>
       ipcRenderer.invoke(CH.fsList, path, showHidden),
     tail: (path: string, maxLines: number) =>
-      ipcRenderer.invoke(CH.fsTail, path, maxLines)
+      ipcRenderer.invoke(CH.fsTail, path, maxLines),
+    read: (path: string) => ipcRenderer.invoke(CH.fsRead, path),
+    write: (path: string, content: string, options?: FsWriteOptions) =>
+      ipcRenderer.invoke(CH.fsWrite, path, content, options)
   },
   media: {
     get: (player: string) => ipcRenderer.invoke(CH.mediaGet, player),

@@ -30,6 +30,8 @@ export const CH = {
   httpProbe: 'http:probe',
   fsList: 'fs:list',
   fsTail: 'fs:tail',
+  fsRead: 'fs:read',
+  fsWrite: 'fs:write',
   mediaGet: 'media:get',
   mediaControl: 'media:control',
   windowDetach: 'window:detach',

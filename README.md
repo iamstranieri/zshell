@@ -28,7 +28,7 @@ From a local tarball:
 npm install
 npm run build
 npm pack
-npm install -g ./11metrics-zshell-0.8.4.tgz
+npm install -g ./11metrics-zshell-0.9.0.tgz
 zshell
 ```
 
@@ -48,10 +48,10 @@ The version chip in the topbar opens the update panel. It shows the app version,
 
 ### Direct download
 
-DMG builds are attached to the [v0.8.4 release](https://github.com/iamstranieri/zshell/releases/tag/v0.8.4):
+DMG builds are attached to the [v0.9.0 release](https://github.com/iamstranieri/zshell/releases/tag/v0.9.0):
 
-- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.8.4/ZShell-0.8.4-arm64.dmg)
-- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.8.4/ZShell-0.8.4-intel.dmg)
+- [Apple Silicon](https://github.com/iamstranieri/zshell/releases/download/v0.9.0/ZShell-0.9.0-arm64.dmg)
+- [Intel](https://github.com/iamstranieri/zshell/releases/download/v0.9.0/ZShell-0.9.0-intel.dmg)
 
 Apple Silicon Macs should use the arm64 DMG. The Intel DMG is for Intel Macs; on Apple Silicon it runs under Rosetta and macOS may show a support-ending notice for Intel apps.
 
@@ -260,11 +260,13 @@ Batch 3, integrations:
 
 `docker`, `weather`, `ticker`, `media`, `calendar`, `mail`, `kubernetes`, `cloud`, `tailscale`, `homeassistant`, `keyboard`, `themeeditor`, `multiwindow`, `soundfx`
 
-Batch 4, SSH vault and serial:
+Batch 4, SSH vault, serial and port forwarding:
 
-`vault`, `serial`
+`vault`, `serial`, `portforward`
 
 Integrations that need a service or credentials render a `NOT CONFIGURED` state with a copyable snippet. Nothing calls out until you configure it.
+
+Every configurable widget has a sliders icon in its card header. It opens an in-widget `WIDGET CONFIG` form generated from the same option schema as the JSON file, so you can configure a widget where you use it instead of editing raw JSON in Settings. Widgets that show a `NOT CONFIGURED` state also include a `CONFIGURE` button that opens the same form. The form covers toggles, numbers, selects, text fields, tag lists, checkbox groups and editable item lists such as probe targets, launcher buttons, globe markers, clock time zones, Home Assistant entities and serial defaults. Adding, editing and removing list entries works inline. `SAVE` validates against the widget schema and writes the options into the JSON config file, targeting the active workspace's widgets when the workspace owns its widget list and the base config otherwise. The dashboard updates immediately, `RESET DEFAULTS` restores the schema defaults, `CANCEL` and Escape close without writing, and validation errors are shown in the panel. The JSON config file and the Settings Widgets `OPTIONS` editor keep working and stay in sync with the in-widget form.
 
 ### Useful widget options
 
@@ -303,7 +305,7 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 }
 ```
 
-`filesystem` and `git` also write into the active terminal. The filesystem card follows the shell working directory. Click a folder name to browse it inside the card, or the arrow at the right edge to send `cd` to the active terminal. If the active terminal tab is connected over SSH, mosh, sftp or telnet, the arrow opens a new local terminal tab already started in that folder instead of sending a local macOS path to the remote shell. Clicking a file types its quoted path. `+N MORE` loads all remaining entries and the list scrolls inside the card. The git card follows the terminal directory, shows inline actions, and draws the working tree of changed files:
+`filesystem` and `git` also write into the active terminal. The filesystem card follows the shell working directory. Click a folder name to browse it inside the card, or the arrow at the right edge to send `cd` to the active terminal. If the active terminal tab is connected over SSH, mosh, sftp or telnet, the arrow opens a new local terminal tab already started in that folder instead of sending a local macOS path to the remote shell. Clicking a file name does not write to the terminal. The pencil icon at the right edge of a file row opens the file editor. `+N MORE` loads all remaining entries and the list scrolls inside the card. The git card follows the terminal directory, shows inline actions, and draws the working tree of changed files:
 
 ```json
 "options": {
@@ -315,6 +317,8 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 ```
 
 `STATUS`, `PULL`, `PUSH`, `COMMIT` and `GRAPH` run against the card repository through `git -C`. `INIT` appears when the directory is not a repository. The commit form stages all changes before it writes the commit command into the terminal.
+
+The file editor popover reads and writes files directly on disk. It recognizes common extensions (PHP, Blade, JS, JSX, TS, TSX, JSON, JSONC, CSS, SCSS, Sass, Less, HTML, Vue, Markdown, XML and SVG, YAML, SQL, Python, shell, Dockerfile, TOML, INI and env, Nginx and HTTP) and provides syntax highlighting, bracket matching, folding, autocomplete, undo and redo, search and replace (`Cmd+F`), two-space or four-space indentation and a line wrap toggle. Diagnostics show as gutter markers, wavy underlines and an issues panel with clickable line and column locations: parser errors for scripts, styles, markup and config languages, empty CSS values, Markdown fence, heading and link checks, strict XML tag matching, and a JSON and JSONC parser that pinpoints trailing commas, invalid numbers and escapes, and flags duplicate keys. JSON and JSONC files also show a valid or invalid badge. `FORMAT` (`Shift+Alt+F`) formats PHP, JS and TS, JSON and JSONC, CSS, SCSS and Less, HTML, Vue, Markdown and YAML through Prettier, SQL through sql-formatter and XML through the built-in formatter, and reports when a language has no formatter. `SAVE` (`Cmd+S`) writes atomically, keeps permissions and original line endings, and stops with an overwrite or reload prompt when the file changed on disk. Closing, reloading or leaving with unsaved edits asks first. Files above 2 MB, binary files and writes above 4 MB are rejected. Copy, cut, paste, select all, undo, redo and delete from the Edit menu work in the editor when it has focus. Indent and wrap choices are remembered.
 
 `vault` is a Termius-style SSH workspace inside the grid: saved hosts, keychain, snippets and known hosts. After the first login from the vault, ZShell reads the remote login banner and replaces the host's generic server icon with an icon for the detected system (Debian, Ubuntu, Alpine, Arch, Fedora, Red Hat family, SUSE, macOS, BSD or Windows). When the login output has no recognizable system banner, such as macOS showing only `Last login`, ZShell waits for the first shell prompt and runs one compact probe (`sw_vers`, `/etc/os-release`, `uname -s`). The probe output is wrapped in an invisible OSC marker and parsed before rendering, and the probe only runs when the terminal confirms a foreground remote client is active. Editing the host address, user or port clears the stored system so the next login detects it again.
 
@@ -349,6 +353,32 @@ Integrations that need a service or credentials render a `NOT CONFIGURED` state 
 - **Advanced** sets the charset (UTF-8, ASCII, Latin-1, UTF-16 LE, UTF-16 BE), data bits (8, 7, 6, 5), stop bits (1, 2), flow control (None, RTS/CTS, DSR/DTR, XON/XOFF) and parity (No, Odd, Even).
 - **CONNECT** configures the device with `/bin/stty` and opens a live xterm serial console. Keystrokes are sent to the device and incoming bytes are decoded with the chosen charset. **DISCONNECT** closes the port, **RECONNECT** reopens it with the same settings, and **CONFIGURE** returns to the setup form. **CLOSE** collapses the setup form to a summary card. If the device is unplugged, the console shows the disconnect reason.
 - Connection settings are remembered per widget id in the renderer profile (`zshell.serial.<id>`). Config `options` set initial defaults and update the form when saved. Serial traffic stays on the machine and goes only to the selected device node.
+
+`portforward` is a Termius-style SSH port forwarding widget for local, remote and dynamic tunnels. Rules live in `widget.options.rules` in the JSON config file:
+
+```json
+"options": {
+  "rules": [
+    {
+      "id": "fwd-db",
+      "kind": "local",
+      "label": "Postgres DB",
+      "hostId": "host-prod",
+      "host": "Prod jump",
+      "localPort": 15432,
+      "bindAddress": "127.0.0.1",
+      "destAddress": "db.internal",
+      "destPort": 5432
+    }
+  ]
+}
+```
+
+- `+ NEW FORWARDING` opens the local forwarding form. The split button caret opens the Local, Remote and Dynamic menu, and the form has the same three-way segmented switch plus a small route diagram that updates with the fields.
+- Local forwarding takes a local port, optional bind address, an SSH host, a destination address and destination port. Remote forwarding takes the remote SSH host, remote port, bind address, destination address and destination port. Dynamic forwarding takes the local port, bind address and SSH host for a SOCKS proxy.
+- The `Hosts` button lists saved SSH Vault hosts and fills the host field with the vault label, storing `hostId` so the tunnel uses the vault host address, user, port and key. Typing a host instead clears `hostId` and accepts any SSH alias, hostname or `user@host` without spaces. `Bind address` accepts an IP, hostname, `localhost` or `*`.
+- Required fields and port ranges are validated inline before saving. `SAVE` writes the rule to the config JSON through the same config save path, `START` opens a new terminal tab with the rule label and runs `ssh -N -o ExitOnForwardFailure=yes` with `-L`, `-R` or `-D` and the quoted forward specification. Vault port, key path and `IdentitiesOnly=yes` are added for vault hosts, and a saved vault password is armed once for the new session. If no terminal can open, the command is sent to the active terminal.
+- Each rule row can copy its full SSH command, open the edit form or delete it. A rule that references a deleted vault host shows `VAULT HOST NOT FOUND` and disables `START` until it is edited. Forwarding rules contain no passwords or keys; secrets stay in the vault.
 
 `globe` takes coordinates:
 

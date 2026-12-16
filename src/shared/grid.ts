@@ -41,6 +41,7 @@ const WIDGET_SIZES: Record<string, [number, number]> = {
   multiwindow: [3, 2],
   soundfx: [3, 2],
   vault: [4, 5],
+  portforward: [3, 5],
   serial: [4, 5]
 }
 
